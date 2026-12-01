@@ -1220,6 +1220,7 @@ class MessagePane(RichLog):
             if not self._has_selection or self._selection_start == self._selection_end:
                 self._clear_selection()
             else:
+                self.copy_selection()
                 self.refresh()
         await super()._on_mouse_up(event)
 
