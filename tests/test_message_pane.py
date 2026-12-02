@@ -799,6 +799,35 @@ async def test_mouse_drag_selects_the_dragged_rows():
         assert pane._selection_end[0] == 3
 
 
+async def test_releasing_a_drag_copies_without_a_key_press(monkeypatch):
+    copied: list[str] = []
+    monkeypatch.setattr(main_module, 'write_system_clipboard', copied.append)
+    async with PaneApp().run_test(size=(20, 40)) as pilot:
+        pane = pilot.app.query_one(MessagePane)
+        await pilot.pause()
+        pane.append_message('abcdefghij')
+        pane.append_message('klmnopqrst')
+        await pilot.mouse_down(MessagePane, offset=content_offset(pane, 2, 1))
+        await pilot._post_mouse_events([events.MouseMove], MessagePane, offset=content_offset(pane, 4, 3), button=1)
+        await pilot.mouse_up(MessagePane, offset=content_offset(pane, 4, 3))
+        assert copied
+        assert copied[-1].split('\n')[0].startswith('cdefghij')
+        assert pilot.app.clipboard == copied[-1]
+
+
+async def test_a_click_without_a_drag_copies_nothing(monkeypatch):
+    copied: list[str] = []
+    monkeypatch.setattr(main_module, 'write_system_clipboard', copied.append)
+    async with PaneApp().run_test(size=(20, 40)) as pilot:
+        pane = pilot.app.query_one(MessagePane)
+        await pilot.pause()
+        pane.append_message('abcdefghij')
+        await pilot.mouse_down(MessagePane, offset=content_offset(pane, 2, 1))
+        await pilot.mouse_up(MessagePane, offset=content_offset(pane, 2, 1))
+        assert copied == []
+        assert pane._has_selection is False
+
+
 async def test_single_click_without_drag_clears_the_selection():
     async with PaneApp().run_test(size=(20, 40)) as pilot:
         pane = pilot.app.query_one(MessagePane)
