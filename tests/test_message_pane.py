@@ -799,9 +799,29 @@ async def test_mouse_drag_selects_the_dragged_rows():
         assert pane._selection_end[0] == 3
 
 
-async def test_releasing_a_drag_copies_without_a_key_press(monkeypatch):
+async def test_releasing_a_drag_leaves_the_clipboard_alone(monkeypatch):
     copied: list[str] = []
     monkeypatch.setattr(main_module, 'write_system_clipboard', copied.append)
+    monkeypatch.delenv('RQARK_COPY_ON_RELEASE', raising=False)
+    async with PaneApp().run_test(size=(20, 40)) as pilot:
+        pane = pilot.app.query_one(MessagePane)
+        await pilot.pause()
+        pane.append_message('abcdefghij')
+        pane.append_message('klmnopqrst')
+        await pilot.mouse_down(MessagePane, offset=content_offset(pane, 2, 1))
+        await pilot._post_mouse_events([events.MouseMove], MessagePane, offset=content_offset(pane, 4, 3), button=1)
+        await pilot.mouse_up(MessagePane, offset=content_offset(pane, 4, 3))
+        assert copied == []
+        assert pane._has_selection is True
+        await pilot.press('ctrl+c')
+        assert copied
+        assert copied[-1].split('\n')[0].startswith('cdefghij')
+
+
+async def test_releasing_a_drag_copies_when_the_option_is_on(monkeypatch):
+    copied: list[str] = []
+    monkeypatch.setattr(main_module, 'write_system_clipboard', copied.append)
+    monkeypatch.setenv('RQARK_COPY_ON_RELEASE', '1')
     async with PaneApp().run_test(size=(20, 40)) as pilot:
         pane = pilot.app.query_one(MessagePane)
         await pilot.pause()
@@ -811,7 +831,6 @@ async def test_releasing_a_drag_copies_without_a_key_press(monkeypatch):
         await pilot._post_mouse_events([events.MouseMove], MessagePane, offset=content_offset(pane, 4, 3), button=1)
         await pilot.mouse_up(MessagePane, offset=content_offset(pane, 4, 3))
         assert copied
-        assert copied[-1].split('\n')[0].startswith('cdefghij')
         assert pilot.app.clipboard == copied[-1]
 
 

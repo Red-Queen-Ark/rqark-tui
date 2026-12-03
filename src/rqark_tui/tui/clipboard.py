@@ -6,9 +6,18 @@ copy-paste — i.e. pasting into other applications — the text must also be
 pushed to the OS clipboard via the platform's CLI tool.
 """
 
+import os
 import shutil
 import subprocess
 import sys
+
+#: Set to a truthy value to copy a drag selection the moment the mouse is released.
+COPY_ON_RELEASE_ENV = 'RQARK_COPY_ON_RELEASE'
+
+
+def copy_on_release_enabled() -> bool:
+    """Whether releasing a drag should copy the selection straight away."""
+    return os.environ.get(COPY_ON_RELEASE_ENV, '').strip().lower() in {'1', 'true', 'yes', 'on'}
 
 
 def write_system_clipboard(text: str) -> None:
