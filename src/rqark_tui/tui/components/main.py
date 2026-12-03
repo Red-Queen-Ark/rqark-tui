@@ -17,7 +17,7 @@ from textual.timer import Timer
 from textual.widgets import RichLog
 
 from rqark_tui.tui import diff
-from rqark_tui.tui.clipboard import write_system_clipboard
+from rqark_tui.tui.clipboard import copy_on_release_enabled, write_system_clipboard
 from rqark_tui.tui.syntax import markdown
 from rqark_tui.tui.theme import active_theme
 
@@ -1220,7 +1220,8 @@ class MessagePane(RichLog):
             if not self._has_selection or self._selection_start == self._selection_end:
                 self._clear_selection()
             else:
-                self.copy_selection()
+                if copy_on_release_enabled():
+                    self.copy_selection()
                 self.refresh()
         await super()._on_mouse_up(event)
 

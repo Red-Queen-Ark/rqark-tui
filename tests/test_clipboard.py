@@ -97,3 +97,20 @@ def test_text_is_encoded_as_utf8(monkeypatch):
 
 def test_platform_detection_uses_the_running_interpreter_by_default():
     assert isinstance(sys.platform, str)
+
+
+def test_copy_on_release_is_off_by_default(monkeypatch):
+    monkeypatch.delenv(clipboard.COPY_ON_RELEASE_ENV, raising=False)
+    assert clipboard.copy_on_release_enabled() is False
+
+
+@pytest.mark.parametrize('value', ['1', 'true', 'TRUE', 'yes', 'on', ' on '])
+def test_copy_on_release_reads_the_truthy_spellings(monkeypatch, value):
+    monkeypatch.setenv(clipboard.COPY_ON_RELEASE_ENV, value)
+    assert clipboard.copy_on_release_enabled() is True
+
+
+@pytest.mark.parametrize('value', ['', '0', 'false', 'no', 'off'])
+def test_copy_on_release_rejects_everything_else(monkeypatch, value):
+    monkeypatch.setenv(clipboard.COPY_ON_RELEASE_ENV, value)
+    assert clipboard.copy_on_release_enabled() is False
