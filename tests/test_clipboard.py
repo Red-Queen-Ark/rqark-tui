@@ -99,36 +99,25 @@ def test_platform_detection_uses_the_running_interpreter_by_default():
     assert isinstance(sys.platform, str)
 
 
-def test_copy_on_release_is_off_outside_a_copy_swallowing_terminal(monkeypatch):
+def test_copy_on_release_is_off_by_default(monkeypatch):
     monkeypatch.delenv(clipboard.COPY_ON_RELEASE_ENV, raising=False)
-    monkeypatch.delenv('TERM_PROGRAM', raising=False)
     assert clipboard.copy_on_release_enabled() is False
-
-
-@pytest.mark.parametrize('terminal', ['vscode', 'vscode-insiders', 'cursor', 'VSCode', ' vscode '])
-def test_copy_on_release_is_on_inside_a_copy_swallowing_terminal(monkeypatch, terminal):
-    monkeypatch.delenv(clipboard.COPY_ON_RELEASE_ENV, raising=False)
-    monkeypatch.setenv('TERM_PROGRAM', terminal)
-    assert clipboard.copy_on_release_enabled() is True
 
 
 @pytest.mark.parametrize('value', ['1', 'true', 'TRUE', 'yes', 'on', ' on '])
 def test_copy_on_release_reads_the_truthy_spellings(monkeypatch, value):
-    monkeypatch.delenv('TERM_PROGRAM', raising=False)
     monkeypatch.setenv(clipboard.COPY_ON_RELEASE_ENV, value)
     assert clipboard.copy_on_release_enabled() is True
 
 
-@pytest.mark.parametrize('value', ['0', 'false', 'FALSE', 'no', 'off', ' off '])
-def test_copy_on_release_reads_the_falsy_spellings(monkeypatch, value):
-    monkeypatch.setenv('TERM_PROGRAM', 'vscode')
+@pytest.mark.parametrize('value', ['', '0', 'false', 'no', 'off', 'maybe'])
+def test_copy_on_release_rejects_everything_else(monkeypatch, value):
     monkeypatch.setenv(clipboard.COPY_ON_RELEASE_ENV, value)
     assert clipboard.copy_on_release_enabled() is False
 
 
-def test_an_unrecognised_value_falls_back_to_the_terminal(monkeypatch):
-    monkeypatch.delenv('TERM_PROGRAM', raising=False)
-    monkeypatch.setenv(clipboard.COPY_ON_RELEASE_ENV, 'maybe')
-    assert clipboard.copy_on_release_enabled() is False
-    monkeypatch.setenv('TERM_PROGRAM', 'vscode')
-    assert clipboard.copy_on_release_enabled() is True
+def test_the_terminal_does_not_switch_copying_on_by_itself(monkeypatch):
+    monkeypatch.delenv(clipboard.COPY_ON_RELEASE_ENV, raising=False)
+    for terminal in ('vscode', 'vscode-insiders', 'cursor', 'Apple_Terminal', 'iTerm.app'):
+        monkeypatch.setenv('TERM_PROGRAM', terminal)
+        assert clipboard.copy_on_release_enabled() is False

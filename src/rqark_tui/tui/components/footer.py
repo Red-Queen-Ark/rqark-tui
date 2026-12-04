@@ -253,7 +253,7 @@ class ChatInput(TextArea):
         3. ``Ctrl+J`` sends a line feed byte (0x0A), which every terminal
            reports distinctly from Enter (0x0D).
         """
-        if event.key == 'ctrl+c' and self.selection.is_empty:
+        if event.key in ('ctrl+c', 'super+c') and self.selection.is_empty:
             pane = self._query_message_pane()
             if pane is not None and pane.copy_selection():
                 event.stop()
