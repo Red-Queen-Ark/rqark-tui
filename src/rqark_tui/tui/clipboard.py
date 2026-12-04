@@ -14,32 +14,18 @@ import sys
 #: Set to a truthy value to copy a drag selection the moment the mouse is released.
 COPY_ON_RELEASE_ENV = 'RQARK_COPY_ON_RELEASE'
 
-#: Terminals whose own copy key never reaches the application.
-_COPY_KEY_TERMINALS = {'vscode', 'vscode-insiders', 'cursor'}
-
 _TRUTHY = {'1', 'true', 'yes', 'on'}
-_FALSY = {'0', 'false', 'no', 'off'}
-
-
-def _terminal_swallows_copy_key() -> bool:
-    """Whether the terminal takes the copy key for itself, leaving no way to copy by key."""
-    return os.environ.get('TERM_PROGRAM', '').strip().lower() in _COPY_KEY_TERMINALS
 
 
 def copy_on_release_enabled() -> bool:
     """Whether releasing a drag should copy the selection straight away.
 
-    On by default inside terminals that bind the copy key to themselves (VS Code
-    and its forks), where ``Cmd+C`` never reaches the application. Everywhere else
-    it is off, so selecting text does not overwrite the clipboard. The environment
-    variable overrides both defaults.
+    Off by default: a drag selects text, and copying stays an explicit action
+    (``Ctrl+C``, ``Ctrl+Shift+C`` or a ``[copy]`` button), so reading a message
+    or extending a selection never overwrites the clipboard. Setting
+    :data:`COPY_ON_RELEASE_ENV` to a truthy value turns it on.
     """
-    value = os.environ.get(COPY_ON_RELEASE_ENV, '').strip().lower()
-    if value in _TRUTHY:
-        return True
-    if value in _FALSY:
-        return False
-    return _terminal_swallows_copy_key()
+    return os.environ.get(COPY_ON_RELEASE_ENV, '').strip().lower() in _TRUTHY
 
 
 def write_system_clipboard(text: str) -> None:

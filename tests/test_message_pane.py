@@ -762,6 +762,20 @@ async def test_copy_to_clipboards_sets_both_clipboards_and_notifies(monkeypatch)
         assert pilot.app.clipboard == 'payload'
 
 
+async def test_super_c_copies_the_selection(monkeypatch):
+    copied: list[str] = []
+    monkeypatch.setattr(main_module, 'write_system_clipboard', copied.append)
+    async with PaneApp().run_test(size=(20, 40)) as pilot:
+        pane = pilot.app.query_one(MessagePane)
+        pane.focus()
+        await pilot.pause()
+        pane.append_message('abcdefghij')
+        pane._selection_start = (1, 0)
+        pane._selection_end = (1, 4)
+        await pilot.press('super+c')
+        assert copied == ['abcd']
+
+
 async def test_ctrl_a_selects_every_row_and_ctrl_c_copies(monkeypatch):
     copied: list[str] = []
     monkeypatch.setattr(main_module, 'write_system_clipboard', copied.append)
@@ -803,7 +817,7 @@ async def test_releasing_a_drag_leaves_the_clipboard_alone(monkeypatch):
     copied: list[str] = []
     monkeypatch.setattr(main_module, 'write_system_clipboard', copied.append)
     monkeypatch.delenv('RQARK_COPY_ON_RELEASE', raising=False)
-    monkeypatch.delenv('TERM_PROGRAM', raising=False)
+    monkeypatch.setenv('TERM_PROGRAM', 'vscode')
     async with PaneApp().run_test(size=(20, 40)) as pilot:
         pane = pilot.app.query_one(MessagePane)
         await pilot.pause()
@@ -817,23 +831,6 @@ async def test_releasing_a_drag_leaves_the_clipboard_alone(monkeypatch):
         await pilot.press('ctrl+c')
         assert copied
         assert copied[-1].split('\n')[0].startswith('cdefghij')
-
-
-async def test_releasing_a_drag_copies_inside_vscode_by_default(monkeypatch):
-    copied: list[str] = []
-    monkeypatch.setattr(main_module, 'write_system_clipboard', copied.append)
-    monkeypatch.delenv('RQARK_COPY_ON_RELEASE', raising=False)
-    monkeypatch.setenv('TERM_PROGRAM', 'vscode')
-    async with PaneApp().run_test(size=(20, 40)) as pilot:
-        pane = pilot.app.query_one(MessagePane)
-        await pilot.pause()
-        pane.append_message('abcdefghij')
-        pane.append_message('klmnopqrst')
-        await pilot.mouse_down(MessagePane, offset=content_offset(pane, 2, 1))
-        await pilot._post_mouse_events([events.MouseMove], MessagePane, offset=content_offset(pane, 4, 3), button=1)
-        await pilot.mouse_up(MessagePane, offset=content_offset(pane, 4, 3))
-        assert copied
-        assert pilot.app.clipboard == copied[-1]
 
 
 async def test_releasing_a_drag_copies_when_the_option_is_on(monkeypatch):

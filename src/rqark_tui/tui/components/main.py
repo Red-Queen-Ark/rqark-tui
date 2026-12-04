@@ -1228,7 +1228,7 @@ class MessagePane(RichLog):
     # --- keyboard copy -------------------------------------------------------
 
     async def _on_key(self, event: events.Key) -> None:
-        if event.key == 'ctrl+c' and self._has_selection:
+        if event.key in ('ctrl+c', 'super+c') and self._has_selection:
             text = self._selection_text()
             if text:
                 self._copy_to_clipboards(text)
