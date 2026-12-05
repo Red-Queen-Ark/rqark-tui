@@ -1,6 +1,6 @@
 [project]
 name = "rqark-tui"
-version = "0.14.11"
+version = "0.14.12"
 description = "Terminal chat client for LLM coding agents, built on Textual"
 readme = "README.md"
 requires-python = ">=3.14"
@@ -19,8 +19,8 @@ classifiers = [
 dependencies = [
     "textual>=8.2.8",
     "wcwidth>=0.8.3",
-    "rqark-app==0.14.2",
-    "rqark-core==0.5.7",
+    "rqark-app==0.14.3",
+    "rqark-core==0.5.8",
 ]
 
 [project.scripts]
