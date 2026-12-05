@@ -9,11 +9,14 @@ from rqark_app.sop.types import Sop
 from rqark_app.types.session import SummaryMessage
 from rqark_core.types.chat import AssistantMessage, Message, SystemMessage, ToolMessage, UserMessage
 from rqark_core.types.tool import BaseTool, PlanItem
+from textual.actions import SkipAction
 from textual.app import App, AutopilotCallbackType, ComposeResult
+from textual.binding import Binding
 from textual.containers import Vertical
 from textual.css.query import NoMatches
 from textual.driver import Driver
 from textual.screen import ModalScreen
+from textual.widgets import TextArea
 from textual.worker import Worker
 
 from rqark_tui.tui.components.dialog import YesNoDialog
@@ -65,6 +68,13 @@ class AgentTUI(QuitHandler, App):
 
     AUTO_FOCUS = 'ChatInput'
 
+    #: Ctrl+C copies the pane selection wherever the focus happens to be. The pane
+    #: and the input each handle it while they are focused, but a click on the tab
+    #: strip or the header moves the focus away from both, and the key would then
+    #: reach nothing. Priority bindings are checked before the focused widget, so
+    #: this one runs first and can still hand the key back with ``SkipAction``.
+    BINDINGS = [Binding('ctrl+c', 'copy_pane_selection', 'Copy selection', show=False, priority=True)]
+
     #: Every colour the widgets draw lives in this sheet, named by ``$rq-*``
     #: tokens; the values come from the theme file (see ``theme.py``).
     CSS_PATH = 'styles/app.tcss'
@@ -108,6 +118,20 @@ class AgentTUI(QuitHandler, App):
     def set_theme_saver(self, saver: ThemeSaver) -> None:
         """Set how a theme the user picked is remembered for the next run."""
         self._theme_saver = saver
+
+    def action_copy_pane_selection(self) -> None:
+        """Copy the active pane's selection, or let the key fall through when it has none.
+
+        A text field with its own selection keeps the key: copying the input's own
+        text is what Ctrl+C means while the caret is in it.
+        """
+        focused = self.focused
+        if isinstance(focused, TextArea) and focused.selected_text:
+            raise SkipAction
+        pane = self.pane
+        if pane is not None and pane.copy_selection():
+            return
+        raise SkipAction
 
     def apply_theme(self, name: str, *, persist: bool = False) -> None:
         """Switch to the theme called ``name``, repainting the whole interface.

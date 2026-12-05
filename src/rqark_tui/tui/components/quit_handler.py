@@ -52,8 +52,16 @@ class QuitHandler(_AppBase):
         merged = self._bindings.copy()
         for key, key_bindings in BindingsMap(QuitHandler.BINDINGS).key_to_bindings.items():
             merged.key_to_bindings[key] = key_bindings
-        for key in ('ctrl+q', 'ctrl+c'):
-            merged.key_to_bindings.pop(key, None)
+        # Drop Textual's own Ctrl+C / Ctrl+Q quit bindings, but keep a priority
+        # binding on Ctrl+C: a subclass rebinds that key to copy the selection, and
+        # priority bindings are checked before the focused widget. Ctrl+Q is always
+        # dropped outright — nothing in this app binds it.
+        kept = [binding for binding in merged.key_to_bindings.get('ctrl+c', ()) if binding.priority]
+        merged.key_to_bindings.pop('ctrl+q', None)
+        if kept:
+            merged.key_to_bindings['ctrl+c'] = kept
+        else:
+            merged.key_to_bindings.pop('ctrl+c', None)
         self._bindings = merged
 
     @property
