@@ -73,7 +73,14 @@ class AgentTUI(QuitHandler, App):
     #: strip or the header moves the focus away from both, and the key would then
     #: reach nothing. Priority bindings are checked before the focused widget, so
     #: this one runs first and can still hand the key back with ``SkipAction``.
-    BINDINGS = [Binding('ctrl+c', 'copy_pane_selection', 'Copy selection', show=False, priority=True)]
+    #: Ctrl+C and Cmd+C copy the pane selection wherever the focus happens to be.
+    #: The pane and the input each handle them while they are focused, but a click
+    #: on the tab strip or the header moves the focus away from both, and the key
+    #: would then reach nothing. Priority bindings are checked before the focused
+    #: widget, so these run first and can still hand the key back with ``SkipAction``.
+    #: Cmd+C only arrives when the terminal forwards it; most macOS terminals keep
+    #: it for their own copy.
+    BINDINGS = [Binding('ctrl+c,super+c', 'copy_pane_selection', 'Copy selection', show=False, priority=True)]
 
     #: Every colour the widgets draw lives in this sheet, named by ``$rq-*``
     #: tokens; the values come from the theme file (see ``theme.py``).
