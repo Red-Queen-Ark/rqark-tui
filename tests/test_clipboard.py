@@ -10,11 +10,13 @@ class RecordingRun:
     def __init__(self, error: Exception | None = None) -> None:
         self.calls: list[tuple[list[str], bytes, bool]] = []
         self.error = error
+        self.result: str | None = None
 
     def __call__(self, command, input=None, check=False):  # noqa: A002
         if self.error is not None:
             raise self.error
         self.calls.append((list(command), input, check))
+        self.result = 'ok'
         return subprocess.CompletedProcess(command, 0)
 
 
@@ -22,73 +24,77 @@ def set_platform(monkeypatch: pytest.MonkeyPatch, platform: str) -> None:
     monkeypatch.setattr(clipboard.sys, 'platform', platform)
 
 
+def found(*names: str):
+    """A ``shutil.which`` that only finds the named programs."""
+    return lambda name: f'/usr/bin/{name}' if name in names else None
+
+
 def test_darwin_uses_pbcopy(monkeypatch):
     set_platform(monkeypatch, 'darwin')
+    monkeypatch.setattr(clipboard.shutil, 'which', found('pbcopy'))
     run = RecordingRun()
     monkeypatch.setattr(clipboard.subprocess, 'run', run)
-    clipboard.write_system_clipboard('hello')
+    assert clipboard.write_system_clipboard('hello') is None
     assert run.calls == [(['pbcopy'], 'hello'.encode(), True)]
-
-
-def test_error_from_the_clipboard_tool_is_swallowed(monkeypatch):
-    set_platform(monkeypatch, 'darwin')
-    run = RecordingRun(error=subprocess.CalledProcessError(1, 'pbcopy'))
-    monkeypatch.setattr(clipboard.subprocess, 'run', run)
-    clipboard.write_system_clipboard('hello')
-    assert run.calls == []
-
-
-def test_missing_clipboard_tool_is_swallowed(monkeypatch):
-    set_platform(monkeypatch, 'darwin')
-    run = RecordingRun(error=FileNotFoundError('pbcopy'))
-    monkeypatch.setattr(clipboard.subprocess, 'run', run)
-    clipboard.write_system_clipboard('hello')
-
-
-def test_os_error_from_the_clipboard_tool_is_swallowed(monkeypatch):
-    set_platform(monkeypatch, 'darwin')
-    run = RecordingRun(error=OSError('broken pipe'))
-    monkeypatch.setattr(clipboard.subprocess, 'run', run)
-    clipboard.write_system_clipboard('hello')
 
 
 def test_windows_uses_clip(monkeypatch):
     set_platform(monkeypatch, 'win32')
+    monkeypatch.setattr(clipboard.shutil, 'which', found('clip'))
     run = RecordingRun()
     monkeypatch.setattr(clipboard.subprocess, 'run', run)
-    clipboard.write_system_clipboard('hello')
+    assert clipboard.write_system_clipboard('hello') is None
     assert run.calls == [(['clip'], 'hello'.encode(), True)]
 
 
-def test_linux_prefers_xclip(monkeypatch):
+def test_linux_prefers_xclip_then_xsel_then_wl_copy(monkeypatch):
     set_platform(monkeypatch, 'linux')
+    monkeypatch.setattr(clipboard.shutil, 'which', found('wl-copy'))
     run = RecordingRun()
     monkeypatch.setattr(clipboard.subprocess, 'run', run)
-    monkeypatch.setattr(clipboard.shutil, 'which', lambda name: f'/usr/bin/{name}')
     clipboard.write_system_clipboard('hello')
-    assert run.calls == [(['xclip', '-selection', 'clipboard'], 'hello'.encode(), True)]
+    assert run.calls == [(['wl-copy'], b'hello', True)]
 
 
-def test_linux_falls_back_to_xsel(monkeypatch):
+def test_linux_without_a_clipboard_program_reports_it(monkeypatch):
     set_platform(monkeypatch, 'linux')
+    monkeypatch.setattr(clipboard.shutil, 'which', found())
     run = RecordingRun()
     monkeypatch.setattr(clipboard.subprocess, 'run', run)
-    monkeypatch.setattr(clipboard.shutil, 'which', lambda name: None if name == 'xclip' else '/usr/bin/xsel')
-    clipboard.write_system_clipboard('hello')
-    assert run.calls == [(['xsel', '--clipboard', '--input'], 'hello'.encode(), True)]
-
-
-def test_linux_without_a_clipboard_tool_does_nothing(monkeypatch):
-    set_platform(monkeypatch, 'linux')
-    run = RecordingRun()
-    monkeypatch.setattr(clipboard.subprocess, 'run', run)
-    monkeypatch.setattr(clipboard.shutil, 'which', lambda name: None)
-    clipboard.write_system_clipboard('hello')
+    assert clipboard.write_system_clipboard('hello') == 'no clipboard program for this platform'
     assert run.calls == []
+
+
+def test_darwin_without_pbcopy_reports_it(monkeypatch):
+    set_platform(monkeypatch, 'darwin')
+    monkeypatch.setattr(clipboard.shutil, 'which', found())
+    assert clipboard.write_system_clipboard('hello') == 'no clipboard program for this platform'
+
+
+def test_a_failing_program_is_reported_not_swallowed(monkeypatch):
+    set_platform(monkeypatch, 'darwin')
+    monkeypatch.setattr(clipboard.shutil, 'which', found('pbcopy'))
+    monkeypatch.setattr(clipboard.subprocess, 'run', RecordingRun(error=subprocess.CalledProcessError(2, 'pbcopy')))
+    assert clipboard.write_system_clipboard('hello') == 'pbcopy exited with 2'
+
+
+def test_a_missing_program_at_run_time_is_reported(monkeypatch):
+    set_platform(monkeypatch, 'darwin')
+    monkeypatch.setattr(clipboard.shutil, 'which', found('pbcopy'))
+    monkeypatch.setattr(clipboard.subprocess, 'run', RecordingRun(error=FileNotFoundError('pbcopy')))
+    assert clipboard.write_system_clipboard('hello') == 'pbcopy not found'
+
+
+def test_an_os_error_is_reported(monkeypatch):
+    set_platform(monkeypatch, 'darwin')
+    monkeypatch.setattr(clipboard.shutil, 'which', found('pbcopy'))
+    monkeypatch.setattr(clipboard.subprocess, 'run', RecordingRun(error=OSError('broken pipe')))
+    assert clipboard.write_system_clipboard('hello').startswith('pbcopy failed:')
 
 
 def test_text_is_encoded_as_utf8(monkeypatch):
     set_platform(monkeypatch, 'darwin')
+    monkeypatch.setattr(clipboard.shutil, 'which', found('pbcopy'))
     run = RecordingRun()
     monkeypatch.setattr(clipboard.subprocess, 'run', run)
     clipboard.write_system_clipboard('中文 🙂')

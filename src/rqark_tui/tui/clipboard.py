@@ -1,9 +1,12 @@
 """System clipboard helpers.
 
 Textual's ``App.copy_to_clipboard`` only stores a *local*, in-app clipboard
-(used by ``Input``/``TextArea`` for Ctrl+V inside the app). For "normal"
-copy-paste — i.e. pasting into other applications — the text must also be
-pushed to the OS clipboard via the platform's CLI tool.
+(used by ``Input``/``TextArea`` for Ctrl+V inside the app) and asks the terminal
+for its clipboard with OSC 52, which some terminals ignore without saying so.
+For copy-paste into other applications the text has to be pushed to the OS
+clipboard through the platform's own program, and whether that worked has to be
+known: a toast that claims "Copied" over a write that failed is worse than an
+error, because it hides the failure.
 """
 
 import os
@@ -28,25 +31,33 @@ def copy_on_release_enabled() -> bool:
     return os.environ.get(COPY_ON_RELEASE_ENV, '').strip().lower() in _TRUTHY
 
 
-def write_system_clipboard(text: str) -> None:
+def clipboard_command() -> list[str] | None:
+    """The program that writes the OS clipboard on this platform, or ``None`` when there is none."""
+    if sys.platform == 'darwin':
+        return ['pbcopy'] if shutil.which('pbcopy') else None
+    if sys.platform.startswith('win'):
+        return ['clip'] if shutil.which('clip') else None
+    for candidate in (['xclip', '-selection', 'clipboard'], ['xsel', '--clipboard', '--input'], ['wl-copy']):
+        if shutil.which(candidate[0]):
+            return candidate
+    return None
+
+
+def write_system_clipboard(text: str) -> str | None:
     """Write ``text`` to the OS clipboard.
 
-    Uses ``pbcopy`` on macOS, ``clip`` on Windows, and ``xclip``/``xsel`` on
-    Linux. Failures are silently ignored (clipboard access is best-effort).
+    Returns ``None`` when the write worked, or a short reason when it did not, so
+    the caller can say what happened instead of claiming success.
     """
-    if sys.platform == 'darwin':
-        command = ['pbcopy']
-    elif sys.platform.startswith('win'):
-        command = ['clip']
-    else:
-        command = None
-        for candidate in (['xclip', '-selection', 'clipboard'], ['xsel', '--clipboard', '--input']):
-            if shutil.which(candidate[0]):
-                command = candidate
-                break
+    command = clipboard_command()
     if command is None:
-        return
+        return 'no clipboard program for this platform'
     try:
         subprocess.run(command, input=text.encode('utf-8'), check=True)
-    except OSError, subprocess.SubprocessError:
-        pass
+    except FileNotFoundError:
+        return f'{command[0]} not found'
+    except subprocess.CalledProcessError as error:
+        return f'{command[0]} exited with {error.returncode}'
+    except OSError as error:
+        return f'{command[0]} failed: {error}'
+    return None

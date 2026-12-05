@@ -1164,10 +1164,13 @@ class MessagePane(RichLog):
         return '\n'.join(selected)
 
     def _copy_to_clipboards(self, text: str) -> None:
-        """Copy to both the in-app clipboard (for Ctrl+V in the input) and the OS."""
+        """Copy to the in-app clipboard and to the OS, and say only what really happened."""
         self.app.copy_to_clipboard(text)
-        write_system_clipboard(text)
-        self.notify('Copied')
+        failure = write_system_clipboard(text)
+        if failure is None:
+            self.notify('Copied')
+        else:
+            self.notify(f'Copied inside the app only — {failure}', severity='warning', timeout=6)
 
     def copy_selection(self) -> bool:
         """Copy the current mouse selection to the clipboards; False when there is none."""

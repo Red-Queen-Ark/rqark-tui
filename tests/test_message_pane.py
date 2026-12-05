@@ -762,6 +762,31 @@ async def test_copy_to_clipboards_sets_both_clipboards_and_notifies(monkeypatch)
         assert pilot.app.clipboard == 'payload'
 
 
+async def test_a_failed_clipboard_write_is_reported_instead_of_copied(monkeypatch):
+    monkeypatch.setattr(main_module, 'write_system_clipboard', lambda _text: 'pbcopy not found')
+    notices: list[tuple[str, str | None]] = []
+
+    async with PaneApp().run_test(size=(20, 40)) as pilot:
+        pane = pilot.app.query_one(MessagePane)
+        await pilot.pause()
+        pane.notify = lambda message, severity=None, **kwargs: notices.append((message, severity))
+        pane._copy_to_clipboards('payload')
+        assert notices == [('Copied inside the app only — pbcopy not found', 'warning')]
+        assert pilot.app.clipboard == 'payload', 'the in-app clipboard still gets the text'
+
+
+async def test_a_working_clipboard_write_says_copied(monkeypatch):
+    monkeypatch.setattr(main_module, 'write_system_clipboard', lambda _text: None)
+    notices: list[tuple[str, str | None]] = []
+
+    async with PaneApp().run_test(size=(20, 40)) as pilot:
+        pane = pilot.app.query_one(MessagePane)
+        await pilot.pause()
+        pane.notify = lambda message, severity=None, **kwargs: notices.append((message, severity))
+        pane._copy_to_clipboards('payload')
+        assert notices == [('Copied', None)]
+
+
 async def test_super_c_copies_the_selection(monkeypatch):
     copied: list[str] = []
     monkeypatch.setattr(main_module, 'write_system_clipboard', copied.append)

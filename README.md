@@ -15,7 +15,7 @@ A [Textual](https://textual.textualize.io/) terminal chat client for talking to 
 - Multi-provider configuration ordered by `priority`; after 3 consecutive API failures it fails over automatically. Infinite retry inside `app.chat` is intended behaviour — when the context grows too long it is summarised and compressed before continuing
 - Thinking blocks and tool results are collapsed by default; expand them with `▶` / `▼`
 - `/stop` keeps whatever content had already arrived
-- Drag to select text across lines; the selection stays selected until the next click, `Ctrl+C` copies it, `Ctrl+A` selects all, and each message has a `[copy]` button in its top-right corner that copies the whole message (to both the app's internal buffer and the system clipboard). Selecting never touches the clipboard; set `RQARK_COPY_ON_RELEASE=1` if you want a release to copy as well
+- Drag to select text across lines; the selection stays selected until the next click, `Ctrl+C` or `Cmd+C` copies it, `Ctrl+A` selects all, and each message has a `[copy]` button in its top-right corner that copies the whole message (to both the app's internal buffer and the system clipboard). Selecting never touches the clipboard; set `RQARK_COPY_ON_RELEASE=1` if you want a release to copy as well
 - Multiple sessions can run at once: each has its own message pane, worker and transcript. Switch tabs to watch another session's live progress; sessions do not block each other
 - The agent plan is shown in a floating popup with progress markers (` ` pending / `>` in progress / `x` done / `-` cancelled), and only for the current session
 - Subagent output stays inside its own session, displayed in an `Agent - <id>` block
@@ -147,7 +147,7 @@ Layout from top to bottom: header (agent / model / title), session tabs, message
 | --- | --- |
 | `Enter` | Send the message |
 | `Shift+Enter` (or `Ctrl+Enter`, `Ctrl+J`) | Insert a newline |
-| `Ctrl+C` | Copy the selection (or the message-pane selection when nothing is selected) |
+| `Ctrl+C` / `Cmd+C` | Copy the selection (or the message-pane selection when nothing is selected), from any focus |
 | `Ctrl+A` | Select all in the message pane |
 | `Ctrl+E` | Quit (press again, or `Enter` on the Quit confirmation) |
 | `Esc` × 3 | Quit (same confirmation as above) |
@@ -156,7 +156,7 @@ Layout from top to bottom: header (agent / model / title), session tabs, message
 
 Mouse: drag to select text across lines, click `[copy]` to copy a whole message, click `▶` / `▼` to expand or collapse thinking and tool results, click a session tab to switch session, click `+` to open a new session, click `×` on a tab to close that session.
 
-> In VS Code's terminal on macOS, `Cmd+C` is handled by VS Code and only ever copies the terminal's own selection, which does not exist while an app holds mouse reporting. Press `Ctrl+C` instead: it reaches the app and copies the pane selection. Enabling `terminal.integrated.macOptionClickForcesSelection` lets you hold Option to make a real terminal selection that `Cmd+C` can copy.
+> In VS Code's terminal on macOS, `Cmd+C` is intercepted by VS Code and only copies the terminal's own selection, which does not exist while an app holds mouse reporting. `Ctrl+C` reaches the app and copies the pane selection, wherever the focus is. The app also answers `Cmd+C` when the terminal forwards it — macOS Terminal.app, iTerm2 and kitty can be told to send it, and `terminal.sendKeybindingsToShell` in VS Code does the same for the whole keybinding set. Enabling `terminal.integrated.macOptionClickForcesSelection` and holding Option while dragging makes a real terminal selection that `Cmd+C` copies as usual.
 
 > On macOS terminals (such as Terminal.app) that swallow modifier keys, the program reads the physical keyboard state directly so `Shift/Ctrl+Enter` still inserts a newline.
 
