@@ -19,8 +19,8 @@ classifiers = [
 dependencies = [
     "textual>=8.2.8",
     "wcwidth>=0.8.3",
-    "rqark-app==0.14.3",
-    "rqark-core==0.5.8",
+    "rqark-app==0.14.4",
+    "rqark-core==0.5.9",
 ]
 
 [project.scripts]
