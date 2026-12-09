@@ -5,6 +5,7 @@ from collections.abc import Awaitable, Callable, Sequence
 from datetime import datetime
 
 from rich.markup import escape
+from rqark_app.skills.types import Skill
 from rqark_app.sop.types import Sop
 from rqark_app.types.session import SummaryMessage
 from rqark_core.types.chat import AssistantMessage, Message, SystemMessage, ToolMessage, UserMessage
@@ -50,8 +51,8 @@ SessionFactory = Callable[[str, str | None], SessionHandler]
 #: title, its last chunk and the id of the agent it was last talked to with.
 Restored = tuple[str, str, Sequence[Message | SummaryMessage], str]
 
-#: Reads what a start needs from slow storage: the restored sessions and the SOPs.
-StartupLoader = Callable[[], Awaitable[tuple[list[Restored], Sequence[Sop]]]]
+#: Reads what a start needs from slow storage: the restored sessions, the SOPs and the skills.
+StartupLoader = Callable[[], Awaitable[tuple[list[Restored], Sequence[Sop], Sequence[Skill]]]]
 
 #: Stores the theme the user picked, so the next run starts with it.
 ThemeSaver = Callable[[str], Awaitable[None]]
@@ -101,6 +102,7 @@ class AgentTUI(QuitHandler, App):
         self._cloud = False
         self._tool_keys: dict[str, str] = {}
         self._sops: list[Sop] = []
+        self._skills: list[Skill] = []
         self._sessions: dict[str, ChatSession] = {}
         self._keys_by_uuid: dict[str, str] = {}
         self._active_key: str | None = None
@@ -203,6 +205,15 @@ class AgentTUI(QuitHandler, App):
         """The SOPs the slash popup offers; empty until they are loaded."""
         return self._sops
 
+    def set_skills(self, skills: Sequence[Skill]) -> None:
+        """Set the skills the slash popup offers beside the SOPs."""
+        self._skills = list(skills)
+
+    @property
+    def skills(self) -> list[Skill]:
+        """The skills the slash popup offers; empty until they are loaded."""
+        return self._skills
+
     def set_session_factory(self, factory: SessionFactory) -> None:
         """Set how a new tab gets its bridge to the agent app.
 
@@ -265,13 +276,15 @@ class AgentTUI(QuitHandler, App):
             return
         sessions: list[Restored] = []
         sops: Sequence[Sop] = []
+        skills: Sequence[Skill] = []
         try:
-            sessions, sops = await loader()
+            sessions, sops, skills = await loader()
         except Exception as error:
             self.notify(str(error), severity='error', timeout=8)
         finally:
             self._startup_running = False
         self.set_sops(sops)
+        self.set_skills(skills)
         if sessions:
             await self._drop_placeholder()
             self.open_sessions(sessions)
