@@ -245,11 +245,6 @@ class EventHandler:
                 return None
 
     async def _expand_skill(self, command: str) -> str | None:
-        """Rewrite a '/skill-name args' message as a pointer: name, description, directory.
-
-        The body is deliberately not expanded. A skill can be thousands of
-        characters and pulling it in here would defeat progressive disclosure.
-        """
         loader = getattr(self.app, 'skills', None)
         if loader is None:
             return None

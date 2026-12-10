@@ -24,15 +24,12 @@ Kind = Literal['builtin', 'sop', 'skill']
 
 @dataclass(frozen=True)
 class SlashEntry:
-    """One row of the slash panel: the command, what it does, and where it comes from."""
-
     command: str
     description: str
     kind: Kind
 
     @property
     def source(self) -> str:
-        """The third column: blank for a built-in, the kind for everything loaded."""
         return '' if self.kind == 'builtin' else self.kind
 
     @property
@@ -44,11 +41,6 @@ class SlashEntry:
 
 
 def slash_entries(prefix: str, sops: Sequence[Sop] = (), skills: Sequence[Skill] = ()) -> list[SlashEntry]:
-    """Return the entries matching a '/'-prefixed input line.
-
-    A built-in wins a name clash, and a skill wins over a SOP: the skill is the
-    one with a body on disk to reach for. The collision is logged by the loader.
-    """
     if not prefix.startswith('/'):
         return []
     entries = [SlashEntry(name, description, 'builtin') for name, description in COMMANDS if name.startswith(prefix)]

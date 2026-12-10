@@ -206,12 +206,10 @@ class AgentTUI(QuitHandler, App):
         return self._sops
 
     def set_skills(self, skills: Sequence[Skill]) -> None:
-        """Set the skills the slash popup offers beside the SOPs."""
         self._skills = list(skills)
 
     @property
     def skills(self) -> list[Skill]:
-        """The skills the slash popup offers; empty until they are loaded."""
         return self._skills
 
     def set_session_factory(self, factory: SessionFactory) -> None:

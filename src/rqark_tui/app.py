@@ -142,7 +142,7 @@ def build_storage(config_mgr: ConfigManager) -> CloudStorage | JSONLStorage:
 
 
 def build_app(config_mgr: ConfigManager, session_mgr: SessionManager | None = None, skills: SkillLoader | None = None) -> AgentApp:
-    """The agent app for this run, with the storage its transcripts live in and the skills root it reads."""
+    """The agent app for this run, with the storage its transcripts live in."""
     return AgentApp(config_mgr.providers, build_storage(config_mgr), session_mgr=session_mgr, skills=skills if skills is not None else SkillLoader.for_config(config_mgr.config_path))
 
 
@@ -152,7 +152,7 @@ def remembered_ids(config_mgr: ConfigManager) -> list[str]:
 
 
 async def load_workspace(config_mgr: ConfigManager, app: AgentApp) -> tuple[list[Restored], list[Sop], list[Skill]]:
-    """Read the sessions this directory remembers, the SOPs and the skills.
+    """Read the sessions this directory remembers, and the SOP and skill lists.
 
     Only the remembered ids are asked for: the cloud answers a listing with one
     message fetch per session, and none of the others are ever on screen.
