@@ -54,18 +54,6 @@ class SlowSops:
             self._probe.leave()
 
 
-class SlowSkills:
-    def __init__(self, probe: Probe) -> None:
-        self._probe = probe
-
-    def list(self) -> list:
-        self._probe.enter()
-        try:
-            return []
-        finally:
-            self._probe.leave()
-
-
 class FakeConfig:
     """Only the attributes ``load_workspace`` reads."""
 
@@ -81,17 +69,31 @@ class EmptyDirCache:
         return []
 
 
-async def test_sessions_and_sops_are_loaded_at_the_same_time(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+class SlowSkills:
+    def __init__(self, probe: Probe) -> None:
+        self._probe = probe
+
+    def list(self) -> list:
+        self._probe.enter()
+        try:
+            return []
+        finally:
+            self._probe.leave()
+
+
+async def test_sessions_sops_and_skills_are_loaded_at_the_same_time(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     probe = Probe()
     config = FakeConfig(tmp_path, probe)
     app = build_app(ConfigManager(str(tmp_path), source='TUI'))
     monkeypatch.setattr(app.session_mgr, 'storage', SlowStorage(tmp_path / 'sessions', probe))
+    monkeypatch.setattr(app, 'skills', SlowSkills(probe))
 
     restored, sops, skills = await load_workspace(config, app)
 
     assert probe.peak > 1
     assert restored == []
     assert sops == []
+    assert skills == []
 
 
 async def test_storage_is_local_without_a_cloud(tmp_path: Path):
