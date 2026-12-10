@@ -17,6 +17,8 @@ class InputApp(App[None]):
         super().__init__()
         self.submitted: list[str] = []
         self.attached: list[list[str]] = []
+        self.sops: list = []
+        self.skills: list = []
 
     def compose(self) -> ComposeResult:
         yield MessagePane()
@@ -521,3 +523,39 @@ async def test_attachment_hint_counts_the_resolved_images(tmp_path, monkeypatch)
         chat.text = 'nothing attached'
         await pilot.pause()
         assert chat.border_subtitle == ''
+
+
+async def test_the_slash_popup_offers_a_skill_with_its_source():
+    from rqark_app.skills.types import LOCAL_SOURCE as SKILL_SOURCE
+    from rqark_app.skills.types import Skill
+
+    app = InputApp()
+    app.skills = [Skill('pdf-forms', 'fill and flatten AcroForm PDFs', '/s/pdf-forms', SKILL_SOURCE)]
+    async with app.run_test(size=(40, 120)) as pilot:
+        chat = app.query_one(ChatInput)
+        popup = app.query_one(PopupSelector)
+        await pilot.pause()
+        chat.text = '/pdf'
+        await pilot.pause()
+
+        assert [entry[1] for entry in popup._entries] == ['/pdf-forms']
+        assert popup._right == ['skill']
+
+
+async def test_a_skill_wins_a_name_clash_in_the_popup():
+    from rqark_app.skills.types import LOCAL_SOURCE as SKILL_SOURCE
+    from rqark_app.skills.types import Skill
+    from rqark_app.sop.types import LOCAL_SOURCE, Sop
+
+    app = InputApp()
+    app.sops = [Sop('trip', 'SOP trip', '# Trip', LOCAL_SOURCE)]
+    app.skills = [Skill('trip', 'Skill trip', '/s/trip', SKILL_SOURCE)]
+    async with app.run_test(size=(40, 120)) as pilot:
+        chat = app.query_one(ChatInput)
+        popup = app.query_one(PopupSelector)
+        await pilot.pause()
+        chat.text = '/trip'
+        await pilot.pause()
+
+        assert [entry[1] for entry in popup._entries] == ['/trip']
+        assert popup._right == ['skill']

@@ -8,6 +8,8 @@ from rqark_app.agent.manager import AgentManager
 from rqark_app.app import AgentApp
 from rqark_app.config.manager import ConfigManager
 from rqark_app.provider.manager import ProviderManager
+from rqark_app.skills.types import LOCAL_SOURCE as SKILL_SOURCE
+from rqark_app.skills.types import Skill
 from rqark_app.sop.types import LOCAL_SOURCE, Sop
 from rqark_app.tools.context import AGENT_KEY, CLIENT_KEY, COMPACT_KEY, SESSION_KEY, SOURCE_KEY
 from rqark_app.types.session import Session, SummaryMessage
@@ -118,6 +120,17 @@ class FakeSopManager:
         return self.sops
 
 
+class FakeSkillLoader:
+    def __init__(self, skills: list[Skill] | None = None) -> None:
+        self.skills = skills or []
+
+    def list(self) -> list[Skill]:
+        return self.skills
+
+    def get(self, name: str) -> Skill | None:
+        return next((skill for skill in self.skills if skill.name == name), None)
+
+
 class FakeConfigManager:
     def __init__(self, cloud_client: object | None = None, source: str = 'TUI', sops: list[Sop] | None = None) -> None:
         self.cwd_hash = 'cwd-hash'
@@ -143,6 +156,7 @@ class FakeTUI:
         self.cancelled: list[str | None] = []
         self.cleared: list[str] = []
         self.replayed: list[tuple[str, list[object]]] = []
+        self.messages: list[tuple[str | None, str]] = []
         self.statuses: list[tuple[str, str]] = []
         self.status_hidden: list[str] = []
         self.bound: list[tuple[str, str]] = []
@@ -166,6 +180,9 @@ class FakeTUI:
 
     def replay_session(self, key: str, messages) -> None:
         self.replayed.append((key, list(messages)))
+
+    def append_message(self, text: str, at=None, images=None, message_id: str = '', key: str | None = None) -> None:
+        self.messages.append((key, text))
 
     def show_status(self, key: str, text: str) -> None:
         self.statuses.append((key, text))
@@ -255,9 +272,10 @@ class FakeApp:
 
 
 def build(
-    session_id: str | None = None, pick_result: Entry | None = None, agents: tuple[str, ...] = ('agent-a', 'agent-b'), key: str = 'session-1', sops: list[Sop] | None = None
+    session_id: str | None = None, pick_result: Entry | None = None, agents: tuple[str, ...] = ('agent-a', 'agent-b'), key: str = 'session-1', sops: list[Sop] | None = None, skills: list[Skill] | None = None
 ) -> tuple[EventHandler, FakeApp, FakeTUI, FakeConfigManager, AgentManager]:
     app = FakeApp()
+    app.skills = FakeSkillLoader(skills)
     tui = FakeTUI(pick_result, key)
     agent_mgr = AgentManager(cast('object', [StubAgent(name) for name in agents]))
     config_mgr = FakeConfigManager(sops=sops)
@@ -695,18 +713,20 @@ async def test_unknown_command_keeps_the_session():
 
 async def test_a_sop_command_is_sent_as_the_rewritten_message():
     sop = Sop('trip-itinerary', 'Trip itinerary', '# Trip itinerary\n\nPlan it.', LOCAL_SOURCE)
-    handler, app, _tui, _config, _agents = build(sops=[sop])
+    handler, app, tui, _config, _agents = build(sops=[sop])
 
     assert await handler.command('/trip-itinerary 幫我安排大阪行程') is None
     assert [call['text'] for call in app.chat_calls] == ['#trip-itinerary 幫我安排大阪行程\n\n# Trip itinerary\n\nPlan it.']
+    assert tui.messages == [('session-1', '/trip-itinerary 幫我安排大阪行程')]
 
 
 async def test_a_sop_command_without_arguments_still_expands():
     sop = Sop('trip', 'Trip', '# Trip', LOCAL_SOURCE)
-    handler, app, _tui, _config, _agents = build(sops=[sop])
+    handler, app, tui, _config, _agents = build(sops=[sop])
 
     assert await handler.command('/trip') is None
     assert [call['text'] for call in app.chat_calls] == ['#trip\n\n# Trip']
+    assert tui.messages == [('session-1', '/trip')]
 
 
 async def test_a_built_in_command_wins_over_a_sop_of_the_same_name():
@@ -950,3 +970,49 @@ async def test_chat_without_a_cloud_agent_id_hands_no_extras():
     handler = EventHandler(cast(AgentApp, app), cast(AgentTUI, tui), agent_mgr, cast(ConfigManager, config_mgr), None, 'session-1')
     await handler.chat('hello')
     assert app.chat_calls[0]['extras'] is None
+
+
+def skill(name: str = 'pdf-forms', description: str = 'fill and flatten AcroForm PDFs') -> Skill:
+    return Skill(name, description, f'/home/u/.rqark/skills/{name}', SKILL_SOURCE)
+
+
+async def test_a_skill_command_sends_a_pointer_not_the_body():
+    handler, app, tui, _config, _agents = build(skills=[skill()])
+
+    assert await handler.command('/pdf-forms fill the form') is None
+
+    assert [call['text'] for call in app.chat_calls] == ['#skill pdf-forms fill the form\n\nfill and flatten AcroForm PDFs\n\nDirectory: /home/u/.rqark/skills/pdf-forms']
+    assert tui.messages == [('session-1', '/pdf-forms fill the form')]
+
+
+async def test_a_skill_command_without_arguments_still_points_at_it():
+    handler, app, tui, _config, _agents = build(skills=[skill()])
+
+    assert await handler.command('/pdf-forms') is None
+
+    assert [call['text'] for call in app.chat_calls] == ['#skill pdf-forms\n\nfill and flatten AcroForm PDFs\n\nDirectory: /home/u/.rqark/skills/pdf-forms']
+    assert tui.messages == [('session-1', '/pdf-forms')]
+
+
+async def test_a_skill_wins_over_a_sop_of_the_same_name():
+    handler, app, tui, _config, _agents = build(sops=[Sop('pdf-forms', 'SOP', '# SOP body', LOCAL_SOURCE)], skills=[skill()])
+
+    assert await handler.command('/pdf-forms') is None
+
+    assert app.chat_calls[0]['text'].startswith('#skill pdf-forms')
+    assert tui.messages == [('session-1', '/pdf-forms')]
+
+
+async def test_a_built_in_command_wins_over_a_skill():
+    handler, app, _tui, _config, _agents = build(skills=[skill('clear', 'Clear things')])
+
+    assert await handler.command('/clear') is None
+
+    assert app.chat_calls == []
+
+
+async def test_an_unknown_command_is_still_unknown_with_skills_loaded():
+    handler, _app, tui, _config, _agents = build(skills=[skill()])
+
+    assert await handler.command('/nope') == 'Unknown command: /nope'
+    assert tui.messages == []

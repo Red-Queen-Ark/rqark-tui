@@ -69,17 +69,31 @@ class EmptyDirCache:
         return []
 
 
-async def test_sessions_and_sops_are_loaded_at_the_same_time(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+class SlowSkills:
+    def __init__(self, probe: Probe) -> None:
+        self._probe = probe
+
+    def list(self) -> list:
+        self._probe.enter()
+        try:
+            return []
+        finally:
+            self._probe.leave()
+
+
+async def test_sessions_sops_and_skills_are_loaded_at_the_same_time(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     probe = Probe()
     config = FakeConfig(tmp_path, probe)
     app = build_app(ConfigManager(str(tmp_path), source='TUI'))
     monkeypatch.setattr(app.session_mgr, 'storage', SlowStorage(tmp_path / 'sessions', probe))
+    monkeypatch.setattr(app, 'skills', SlowSkills(probe))
 
-    restored, sops = await load_workspace(config, app)
+    restored, sops, skills = await load_workspace(config, app)
 
     assert probe.peak > 1
     assert restored == []
     assert sops == []
+    assert skills == []
 
 
 async def test_storage_is_local_without_a_cloud(tmp_path: Path):
@@ -107,7 +121,7 @@ async def test_a_session_is_on_screen_before_the_loader_answers():
     async def loader():
         started.set()
         await release.wait()
-        return [('uuid-1', 'Restored', [], '')], []
+        return [('uuid-1', 'Restored', [], '')], [], []
 
     tui = AgentTUI()
     tui.load_startup(loader)
@@ -129,7 +143,7 @@ async def test_the_placeholder_stays_when_nothing_is_restored():
 
     async def loader():
         await release.wait()
-        return [], []
+        return [], [], []
 
     tui = AgentTUI()
     tui.load_startup(loader)
@@ -163,8 +177,11 @@ async def test_sops_arrive_with_the_loader():
         slug = 'demo'
         title = 'Demo'
 
+    class Skill:
+        name = 'pdf-forms'
+
     async def loader():
-        return [], [Sop()]
+        return [], [Sop()], [Skill()]
 
     tui = AgentTUI()
     tui.load_startup(loader)
@@ -173,6 +190,7 @@ async def test_sops_arrive_with_the_loader():
         await pilot.pause()
 
         assert [sop.slug for sop in tui.sops] == ['demo']
+        assert [skill.name for skill in tui.skills] == ['pdf-forms']
 
 
 async def test_bootstrap_fills_the_interface_in_after_the_first_frame(tmp_path: Path):
@@ -198,7 +216,7 @@ async def test_a_placeholder_with_text_is_not_thrown_away():
 
     async def loader():
         await release.wait()
-        return [('uuid-1', 'Restored', [], '')], []
+        return [('uuid-1', 'Restored', [], '')], [], []
 
     tui = AgentTUI()
     tui.load_startup(loader)
@@ -221,7 +239,7 @@ async def test_the_placeholder_can_chat_once_the_factory_is_set():
 
     async def loader():
         await release.wait()
-        return [], []
+        return [], [], []
 
     class Bridge:
         def __init__(self) -> None:
@@ -260,7 +278,7 @@ async def test_text_sent_before_the_factory_is_set_is_kept():
 
     async def loader():
         await release.wait()
-        return [], []
+        return [], [], []
 
     tui = AgentTUI()
     tui.load_startup(loader)

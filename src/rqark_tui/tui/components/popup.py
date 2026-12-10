@@ -19,6 +19,7 @@ class PopupSelector(Static):
         padding: 0 1;
         height: auto;
         max-height: 10;
+        width: 100%;
     }
     """
 
@@ -26,6 +27,7 @@ class PopupSelector(Static):
         super().__init__('')
         self._default_title = title
         self._entries: list[Entry] = []
+        self._right: list[str] = []
         self._selectable = True
         self._escape_labels = False
         self._selected = 0
@@ -47,15 +49,17 @@ class PopupSelector(Static):
     def _visible_count(self) -> int:
         return min(len(self._entries), MAX_VISIBLE)
 
-    def show(self, entries: Sequence[Entry], *, title: str | None = None, index: int = 0, escape_labels: bool = False) -> None:
+    def show(self, entries: Sequence[Entry], *, title: str | None = None, index: int = 0, escape_labels: bool = False, right: Sequence[str] | None = None) -> None:
         """Open as a selector over ``entries``, highlighting ``index``.
 
         Labels are rendered as markup unless ``escape_labels`` is set, in which
         case only the visible rows are escaped — cheaper for huge candidate lists.
+        ``right`` adds a column flush with the right edge of each row.
         """
         self._entries = list(entries)
         self._selectable = True
         self._escape_labels = escape_labels
+        self._right = list(right) if right is not None else []
         self._selected = max(0, min(index, len(self._entries) - 1))
         self._scroll = 0
         self._adjust_scroll()
@@ -71,6 +75,7 @@ class PopupSelector(Static):
             self.hide()
             return
         self._entries = [(escape(line), '') for line in lines]
+        self._right = []
         self._selectable = False
         self._escape_labels = False
         self._selected = 0
@@ -82,6 +87,7 @@ class PopupSelector(Static):
 
     def hide(self) -> None:
         self._entries = []
+        self._right = []
         self._selectable = True
         self._escape_labels = False
         self._selected = 0
@@ -137,8 +143,17 @@ class PopupSelector(Static):
             if index >= len(self._entries):
                 break
             display, _value = self._entries[index]
-            if escape_labels:
-                display = escape(display)
             marker = '❯' if self._selectable and index == self._selected else ' '
-            lines.append(f'{marker} {display}')
+            label = escape(display) if escape_labels else display
+            right = self._right[index] if index < len(self._right) else ''
+            if self._right:
+                if escape_labels:
+                    right = escape(right)
+                width = self.content_size.width
+                line = f'{marker} {label}'
+                pad = width - len(line) - len(right)
+                line = f'{line}{" " * pad}{right}' if pad > 0 else f'{line} {right}'
+                lines.append(line.rstrip())
+                continue
+            lines.append(f'{marker} {label}')
         return '\n'.join(lines)

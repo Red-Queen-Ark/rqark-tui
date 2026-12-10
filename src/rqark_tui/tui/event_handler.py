@@ -5,7 +5,7 @@ from rqark_app.agent.manager import AgentManager
 from rqark_app.app import AgentApp
 from rqark_app.compact import compact_messages
 from rqark_app.config.manager import ConfigManager
-from rqark_app.sop.expand import expand
+from rqark_app.sop.expand import expand, parse
 from rqark_app.tools.context import AGENT_KEY, CLIENT_KEY, COMPACT_KEY, SESSION_KEY, SOURCE_KEY
 from rqark_app.types.agent import BaseAgent
 from rqark_app.types.session import Session
@@ -234,11 +234,28 @@ class EventHandler:
                     return None
                 return await self._switch_agent(int(entry[1]))
             case _:
-                expanded = await self._expand_sop(command)
+                pointer = await self._expand_skill(command)
+                expanded = pointer if pointer is not None else await self._expand_sop(command)
                 if expanded is None:
                     return f'Unknown command: {name}'
+                self.tui.append_message(command, key=self.key)
                 await self.chat(expanded)
                 return None
+
+    async def _expand_skill(self, command: str) -> str | None:
+        loader = getattr(self.app, 'skills', None)
+        if loader is None:
+            return None
+        parsed = parse(command)
+        if parsed is None:
+            return None
+        name, args = parsed
+        skill = loader.get(name)
+        if skill is None:
+            return None
+        head = f'#skill {skill.name} {args}'.rstrip()
+        lines = [head, skill.description or skill.when_to_use, f'Directory: {skill.dir}']
+        return '\n\n'.join(line for line in lines if line)
 
     async def _expand_sop(self, command: str) -> str | None:
         """Rewrite a '/slug args' message with the SOP body, or None when no SOP carries it."""

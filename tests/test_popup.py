@@ -189,3 +189,31 @@ async def test_default_title_is_used_when_the_title_is_none():
         popup.show(ENTRIES, title='Other')
         popup.show(ENTRIES, title=None)
         assert popup.border_title == 'default title'
+
+
+async def test_right_column_is_flush_with_the_popup_edge():
+    app = PopupApp()
+    async with app.run_test(size=(40, 60)) as pilot:
+        popup = app.query_one(PopupSelector)
+        await pilot.pause()
+        popup.show([('short', 'a'), ('a much longer label', 'b')], right=['skill', 'sop'])
+        await pilot.pause()
+        lines = popup.render().splitlines()
+        assert [line[-3:] for line in lines] == ['ill', 'sop']
+        assert lines[0].startswith('❯ short ')
+        assert len(set(map(len, lines))) == 1
+        assert len(lines[0]) == popup.content_size.width
+
+
+async def test_the_right_column_is_dropped_by_show_text_and_hide():
+    app = PopupApp()
+    async with app.run_test(size=(40, 60)) as pilot:
+        popup = app.query_one(PopupSelector)
+        await pilot.pause()
+        popup.show([('short', 'a')], right=['skill'])
+        await pilot.pause()
+        assert 'skill' in popup.render()
+        popup.show_text('plain')
+        await pilot.pause()
+        assert 'skill' not in popup.render()
+        assert popup.render() == '  plain'

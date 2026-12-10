@@ -49,6 +49,7 @@ Configuration lives in `~/.rqark/` in the user's home directory, shared across p
 ~/.rqark/
 ├── providers.yml      # provider list (an empty template is created if missing)
 ├── agents/            # one .yml per agent (seeded with the built-in defaults if missing)
+├── skills/            # one directory per skill, each with a SKILL.md
 ├── dir_caches.json    # project directory (cwd hash) → session
 └── sessions/tui/      # one .jsonl per session
 ```
@@ -111,7 +112,7 @@ Built in: `default` (the original palette, the default), `redqueen`, `eva` and `
 
 ## Startup
 
-The interface is drawn first and the cloud is read afterwards: the input box, header and tab bar appear immediately, while the agent, model, sessions and SOP are filled in in the background. Typing during startup is not lost — `Enter` shows "Still starting" and keeps the input.
+The interface is drawn first and the cloud is read afterwards: the input box, header and tab bar appear immediately, while the agent, model, sessions, SOPs and skills are filled in in the background. Typing during startup is not lost — `Enter` shows "Still starting" and keeps the input.
 
 ## Usage
 
@@ -174,6 +175,35 @@ Typing `/` brings up the completion list; `Enter` runs the command immediately.
 | `/models` | Switch model (the picker lists the available providers) |
 | `/agents` | Switch agent (affects the current session only; change the default agent in `rqark-data-cloud-web-ui`) |
 | `/theme` | Switch colour theme (opens a picker; `/theme <name>` switches directly) |
+
+A skill is offered beside the SOPs, with `skill` in the source column. Unlike a SOP, `/skill-name` sends a pointer — the name, the description and the directory — and not the body: a skill can be thousands of characters and it carries its own scripts and references, so the agent reads what it needs from the directory with its file and shell tools. Type `/` to see the source of every row.
+
+### Skills
+
+A skill is a directory under `~/.rqark/skills/` with a `SKILL.md` at its root:
+
+```text
+~/.rqark/skills/pdf-forms/
+├── SKILL.md           # frontmatter + body
+├── scripts/fill.py
+└── reference/fields.md
+```
+
+`SKILL.md` opens with a YAML block and the body follows:
+
+```markdown
+---
+name: pdf-forms
+description: fill and flatten AcroForm PDFs
+when_to_use: when a PDF has to be filled or flattened
+---
+
+# PDF forms
+
+Run `scripts/fill.py` with the input path...
+```
+
+`name` has to match the directory name and is the command: `/pdf-forms`. `description` is the one line the slash panel and the agent's prompt show. Only that line reaches the system prompt, so adding a skill costs a line and nothing more. A directory with a malformed `SKILL.md`, a missing `name`, or a name that disagrees with the directory is skipped with a warning and never fails the start.
 
 While a response is running, ordinary messages are refused ("Still processing — please wait"), but slash commands still work — `/stop` is the escape hatch.
 

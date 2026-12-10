@@ -192,7 +192,8 @@ class ChatInput(TextArea):
         if self._pick_done is not None:
             return
         if self.document.line_count == 1 and self.text.startswith('/'):
-            popup.show(slash_entries(self.text, getattr(self.app, 'sops', ())))
+            entries = slash_entries(self.text, getattr(self.app, 'sops', ()), getattr(self.app, 'skills', ()))
+            popup.show([(entry.label, entry.command) for entry in entries], right=[entry.source for entry in entries])
             return
         prefix, at_index, _attach = self._file_prefix()
         if at_index is not None:
