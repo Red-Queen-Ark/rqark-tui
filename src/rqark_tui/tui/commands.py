@@ -33,11 +33,11 @@ class SlashEntry:
         return '' if self.kind == 'builtin' else self.kind
 
     @property
-    def display(self) -> str:
+    def label(self) -> str:
         description = self.description
         if len(description) >= DESCRIPTION_WIDTH:
             description = description[: DESCRIPTION_WIDTH - 1] + '…'
-        return f'{self.command:<{NAME_WIDTH}}{description:<{DESCRIPTION_WIDTH}}{self.source}'.rstrip()
+        return f'{self.command:<{NAME_WIDTH}}{description:<{DESCRIPTION_WIDTH}}'.rstrip()
 
 
 def slash_entries(prefix: str, sops: Sequence[Sop] = (), skills: Sequence[Skill] = ()) -> list[SlashEntry]:

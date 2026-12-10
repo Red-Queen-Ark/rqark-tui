@@ -16,7 +16,7 @@ def test_every_command_matches_its_own_prefix(name, description):
     assert [entry.command for entry in entries] == [name]
     assert entries[0].kind == 'builtin'
     assert entries[0].source == ''
-    assert entries[0].display.startswith(f'{name:<{NAME_WIDTH}}{description}')
+    assert entries[0].label.startswith(f'{name:<{NAME_WIDTH}}{description}')
 
 
 def test_slash_alone_lists_every_command():
@@ -27,8 +27,8 @@ def test_slash_alone_lists_every_command():
 
 def test_labels_are_padded_for_alignment():
     entry = slash_entries('/c')[0]
-    assert entry.display.startswith('/clear   Clear the current conversation')
-    assert entry.display.startswith(f'{entry.command:<{NAME_WIDTH}}')
+    assert entry.label.startswith('/clear   Clear the current conversation')
+    assert entry.label.startswith(f'{entry.command:<{NAME_WIDTH}}')
 
 
 def test_prefix_filters_commands():
@@ -106,6 +106,5 @@ def test_a_built_in_still_wins_a_skill():
 
 def test_a_long_description_is_clipped_to_keep_the_column():
     entry = SlashEntry('/x', 'd' * 200, 'skill')
-    assert '…' in entry.display
-    assert entry.display.split('…')[1] == 'skill'
-    assert len(entry.display) == NAME_WIDTH + 40 + len('skill')
+    assert entry.label == f'{"/x":<{NAME_WIDTH}}' + 'd' * 39 + '…'
+    assert len(entry.label) == NAME_WIDTH + 40

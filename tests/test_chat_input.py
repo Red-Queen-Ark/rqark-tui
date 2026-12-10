@@ -539,7 +539,7 @@ async def test_the_slash_popup_offers_a_skill_with_its_source():
         await pilot.pause()
 
         assert [entry[1] for entry in popup._entries] == ['/pdf-forms']
-        assert popup._entries[0][0].endswith('skill')
+        assert popup._right == ['skill']
 
 
 async def test_a_skill_wins_a_name_clash_in_the_popup():
@@ -558,4 +558,4 @@ async def test_a_skill_wins_a_name_clash_in_the_popup():
         await pilot.pause()
 
         assert [entry[1] for entry in popup._entries] == ['/trip']
-        assert popup._entries[0][0].endswith('skill')
+        assert popup._right == ['skill']
