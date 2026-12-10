@@ -19,6 +19,7 @@ class PopupSelector(Static):
         padding: 0 1;
         height: auto;
         max-height: 10;
+        width: 100%;
     }
     """
 
@@ -59,7 +60,6 @@ class PopupSelector(Static):
         self._selectable = True
         self._escape_labels = escape_labels
         self._right = list(right) if right is not None else []
-        self.styles.width = '100%' if self._right else 'auto'
         self._selected = max(0, min(index, len(self._entries) - 1))
         self._scroll = 0
         self._adjust_scroll()
@@ -76,7 +76,6 @@ class PopupSelector(Static):
             return
         self._entries = [(escape(line), '') for line in lines]
         self._right = []
-        self.styles.width = 'auto'
         self._selectable = False
         self._escape_labels = False
         self._selected = 0
@@ -89,7 +88,6 @@ class PopupSelector(Static):
     def hide(self) -> None:
         self._entries = []
         self._right = []
-        self.styles.width = 'auto'
         self._selectable = True
         self._escape_labels = False
         self._selected = 0

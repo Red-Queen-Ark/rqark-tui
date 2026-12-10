@@ -212,8 +212,8 @@ async def test_the_right_column_is_dropped_by_show_text_and_hide():
         await pilot.pause()
         popup.show([('short', 'a')], right=['skill'])
         await pilot.pause()
-        wide = popup.content_size.width
+        assert 'skill' in popup.render()
         popup.show_text('plain')
         await pilot.pause()
-        assert popup.content_size.width < wide
+        assert 'skill' not in popup.render()
         assert popup.render() == '  plain'
