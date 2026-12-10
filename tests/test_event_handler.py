@@ -156,6 +156,7 @@ class FakeTUI:
         self.cancelled: list[str | None] = []
         self.cleared: list[str] = []
         self.replayed: list[tuple[str, list[object]]] = []
+        self.messages: list[tuple[str | None, str]] = []
         self.statuses: list[tuple[str, str]] = []
         self.status_hidden: list[str] = []
         self.bound: list[tuple[str, str]] = []
@@ -179,6 +180,9 @@ class FakeTUI:
 
     def replay_session(self, key: str, messages) -> None:
         self.replayed.append((key, list(messages)))
+
+    def append_message(self, text: str, at=None, images=None, message_id: str = '', key: str | None = None) -> None:
+        self.messages.append((key, text))
 
     def show_status(self, key: str, text: str) -> None:
         self.statuses.append((key, text))
@@ -709,18 +713,20 @@ async def test_unknown_command_keeps_the_session():
 
 async def test_a_sop_command_is_sent_as_the_rewritten_message():
     sop = Sop('trip-itinerary', 'Trip itinerary', '# Trip itinerary\n\nPlan it.', LOCAL_SOURCE)
-    handler, app, _tui, _config, _agents = build(sops=[sop])
+    handler, app, tui, _config, _agents = build(sops=[sop])
 
     assert await handler.command('/trip-itinerary 幫我安排大阪行程') is None
     assert [call['text'] for call in app.chat_calls] == ['#trip-itinerary 幫我安排大阪行程\n\n# Trip itinerary\n\nPlan it.']
+    assert tui.messages == [('session-1', '/trip-itinerary 幫我安排大阪行程')]
 
 
 async def test_a_sop_command_without_arguments_still_expands():
     sop = Sop('trip', 'Trip', '# Trip', LOCAL_SOURCE)
-    handler, app, _tui, _config, _agents = build(sops=[sop])
+    handler, app, tui, _config, _agents = build(sops=[sop])
 
     assert await handler.command('/trip') is None
     assert [call['text'] for call in app.chat_calls] == ['#trip\n\n# Trip']
+    assert tui.messages == [('session-1', '/trip')]
 
 
 async def test_a_built_in_command_wins_over_a_sop_of_the_same_name():
@@ -971,27 +977,30 @@ def skill(name: str = 'pdf-forms', description: str = 'fill and flatten AcroForm
 
 
 async def test_a_skill_command_sends_a_pointer_not_the_body():
-    handler, app, _tui, _config, _agents = build(skills=[skill()])
+    handler, app, tui, _config, _agents = build(skills=[skill()])
 
     assert await handler.command('/pdf-forms fill the form') is None
 
     assert [call['text'] for call in app.chat_calls] == ['#skill pdf-forms fill the form\n\nfill and flatten AcroForm PDFs\n\nDirectory: /home/u/.rqark/skills/pdf-forms']
+    assert tui.messages == [('session-1', '/pdf-forms fill the form')]
 
 
 async def test_a_skill_command_without_arguments_still_points_at_it():
-    handler, app, _tui, _config, _agents = build(skills=[skill()])
+    handler, app, tui, _config, _agents = build(skills=[skill()])
 
     assert await handler.command('/pdf-forms') is None
 
     assert [call['text'] for call in app.chat_calls] == ['#skill pdf-forms\n\nfill and flatten AcroForm PDFs\n\nDirectory: /home/u/.rqark/skills/pdf-forms']
+    assert tui.messages == [('session-1', '/pdf-forms')]
 
 
 async def test_a_skill_wins_over_a_sop_of_the_same_name():
-    handler, app, _tui, _config, _agents = build(sops=[Sop('pdf-forms', 'SOP', '# SOP body', LOCAL_SOURCE)], skills=[skill()])
+    handler, app, tui, _config, _agents = build(sops=[Sop('pdf-forms', 'SOP', '# SOP body', LOCAL_SOURCE)], skills=[skill()])
 
     assert await handler.command('/pdf-forms') is None
 
     assert app.chat_calls[0]['text'].startswith('#skill pdf-forms')
+    assert tui.messages == [('session-1', '/pdf-forms')]
 
 
 async def test_a_built_in_command_wins_over_a_skill():
@@ -1003,6 +1012,7 @@ async def test_a_built_in_command_wins_over_a_skill():
 
 
 async def test_an_unknown_command_is_still_unknown_with_skills_loaded():
-    handler, _app, _tui, _config, _agents = build(skills=[skill()])
+    handler, _app, tui, _config, _agents = build(skills=[skill()])
 
     assert await handler.command('/nope') == 'Unknown command: /nope'
+    assert tui.messages == []

@@ -235,12 +235,10 @@ class EventHandler:
                 return await self._switch_agent(int(entry[1]))
             case _:
                 pointer = await self._expand_skill(command)
-                if pointer is not None:
-                    await self.chat(pointer)
-                    return None
-                expanded = await self._expand_sop(command)
+                expanded = pointer if pointer is not None else await self._expand_sop(command)
                 if expanded is None:
                     return f'Unknown command: {name}'
+                self.tui.append_message(command, key=self.key)
                 await self.chat(expanded)
                 return None
 
