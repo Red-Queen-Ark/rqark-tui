@@ -8,6 +8,7 @@ from rqark_app.cloud.client import RQArkDataCloudClient
 from rqark_app.config.manager import ConfigManager
 from rqark_app.session.manager import SessionManager
 from rqark_app.session.storage import CloudStorage, JSONLStorage
+from rqark_app.skills import SkillLoader
 from rqark_app.skills.types import Skill
 from rqark_app.sop.types import Sop
 from rqark_app.types.event import ProviderSwitch
@@ -140,9 +141,9 @@ def build_storage(config_mgr: ConfigManager) -> CloudStorage | JSONLStorage:
     return JSONLStorage(config_mgr.config_path / 'sessions' / SESSION_SOURCE.lower())
 
 
-def build_app(config_mgr: ConfigManager, session_mgr: SessionManager | None = None) -> AgentApp:
-    """The agent app for this run, with the storage its transcripts live in."""
-    return AgentApp(config_mgr.providers, build_storage(config_mgr), session_mgr=session_mgr)
+def build_app(config_mgr: ConfigManager, session_mgr: SessionManager | None = None, skills: SkillLoader | None = None) -> AgentApp:
+    """The agent app for this run, with the storage its transcripts live in and the skills root it reads."""
+    return AgentApp(config_mgr.providers, build_storage(config_mgr), session_mgr=session_mgr, skills=skills if skills is not None else SkillLoader.for_config(config_mgr.config_path))
 
 
 def remembered_ids(config_mgr: ConfigManager) -> list[str]:
@@ -157,7 +158,7 @@ async def load_workspace(config_mgr: ConfigManager, app: AgentApp) -> tuple[list
     message fetch per session, and none of the others are ever on screen.
     """
     ids = remembered_ids(config_mgr)
-    _, sops, skills = await asyncio.gather(app.session_mgr.load(ids), config_mgr.sop_manager.list(), asyncio.to_thread(config_mgr.skill_loader.list))
+    _, sops, skills = await asyncio.gather(app.session_mgr.load(ids), config_mgr.sop_manager.list(), asyncio.to_thread((app.skills or SkillLoader.for_config(config_mgr.config_path)).list))
     return await restored_sessions(config_mgr, app.session_mgr), list(sops), list(skills)
 
 
@@ -182,7 +183,8 @@ async def bootstrap(tui: AgentTUI, startup: Startup, config_dir: Path | None = N
     config_mgr.prepare()
 
     session_mgr = SessionManager(build_storage(config_mgr))
-    pending = asyncio.gather(session_mgr.load(remembered_ids(config_mgr)), config_mgr.sop_manager.list(), asyncio.to_thread(config_mgr.skill_loader.list))
+    skills = SkillLoader.for_config(config_mgr.config_path)
+    pending = asyncio.gather(session_mgr.load(remembered_ids(config_mgr)), config_mgr.sop_manager.list(), asyncio.to_thread(skills.list))
 
     if config_mgr.cloud_client is not None:
         read_theme, write_theme = theme_setting(config_mgr.cloud_client)
@@ -197,7 +199,7 @@ async def bootstrap(tui: AgentTUI, startup: Startup, config_dir: Path | None = N
 
     await config_mgr.load_catalog()
     agent_mgr = load_agent_manager(config_mgr)
-    app = build_app(config_mgr, session_mgr)
+    app = build_app(config_mgr, session_mgr, skills)
     startup.config_mgr, startup.app = config_mgr, app
 
     tui.set_cloud_mode(config_mgr.cloud_client is not None)

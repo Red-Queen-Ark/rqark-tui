@@ -74,7 +74,6 @@ class FakeConfig:
         self.cwd_hash = 'cwd'
         self.dir_cache = EmptyDirCache()
         self.sop_manager = SlowSops(probe)
-        self.skill_loader = SlowSkills(probe)
 
 
 class EmptyDirCache:

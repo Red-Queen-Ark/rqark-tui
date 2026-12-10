@@ -250,7 +250,7 @@ class EventHandler:
         The body is deliberately not expanded. A skill can be thousands of
         characters and pulling it in here would defeat progressive disclosure.
         """
-        loader = getattr(self.config_mgr, 'skill_loader', None)
+        loader = getattr(self.app, 'skills', None)
         if loader is None:
             return None
         parsed = parse(command)

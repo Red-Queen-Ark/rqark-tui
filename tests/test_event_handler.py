@@ -132,13 +132,12 @@ class FakeSkillLoader:
 
 
 class FakeConfigManager:
-    def __init__(self, cloud_client: object | None = None, source: str = 'TUI', sops: list[Sop] | None = None, skills: list[Skill] | None = None) -> None:
+    def __init__(self, cloud_client: object | None = None, source: str = 'TUI', sops: list[Sop] | None = None) -> None:
         self.cwd_hash = 'cwd-hash'
         self.dir_cache = FakeDirCache()
         self.cloud_client = cloud_client
         self.source = source
         self.sop_manager = FakeSopManager(sops)
-        self.skill_loader = FakeSkillLoader(skills)
 
 
 class StubAgent:
@@ -272,9 +271,10 @@ def build(
     session_id: str | None = None, pick_result: Entry | None = None, agents: tuple[str, ...] = ('agent-a', 'agent-b'), key: str = 'session-1', sops: list[Sop] | None = None, skills: list[Skill] | None = None
 ) -> tuple[EventHandler, FakeApp, FakeTUI, FakeConfigManager, AgentManager]:
     app = FakeApp()
+    app.skills = FakeSkillLoader(skills)
     tui = FakeTUI(pick_result, key)
     agent_mgr = AgentManager(cast('object', [StubAgent(name) for name in agents]))
-    config_mgr = FakeConfigManager(sops=sops, skills=skills)
+    config_mgr = FakeConfigManager(sops=sops)
     handler = EventHandler(cast(AgentApp, app), cast(AgentTUI, tui), agent_mgr, cast(ConfigManager, config_mgr), session_id, key)
     return handler, app, tui, config_mgr, agent_mgr
 
