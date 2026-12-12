@@ -77,6 +77,25 @@ class EventHandler:
     def _remember_agent(self, agent: BaseAgent) -> None:
         self.tui.set_session_agent(self.key, agent.id, agent.name)
 
+    def _current_provider_name(self) -> str:
+        """The provider label this tab talks with, falling back to the app's selected one."""
+        return self.tui.session_provider(self.key) or self.app.provider_mgr.provider.name
+
+    def _apply_provider(self, name: str) -> None:
+        """Point the shared provider manager at ``name`` when the tab remembers one."""
+        manager = self.app.provider_mgr
+        index = next((i for i, provider in enumerate(manager.providers) if provider.name == name), None)
+        if index is not None:
+            manager.switch_to(index)
+
+    async def _remember_provider(self, session: Session) -> None:
+        """Record the provider this turn ran on, on the tab and on the stored session."""
+        name = self.app.provider_mgr.provider.name
+        self.tui.set_session_provider(self.key, name)
+        if session.provider_name != name:
+            session.provider_name = name
+            await self.app.session_mgr.save(session.uuid)
+
     def _extras(self, agent: BaseAgent) -> dict[str, object] | None:
         """The cloud connection the tools and prompts of this turn read."""
         client = self.config_mgr.cloud_client
@@ -110,9 +129,11 @@ class EventHandler:
                 self.session_id = session.uuid
                 self.tui.bind_session(self.key, session.uuid)
             agent = self._current_agent()
+            self._apply_provider(self._current_provider_name())
             extras = self._extras(agent)
             session = await self.app.chat(text, agent, session_id=self.session_id, images=images, extras=extras, partial=partial)
             self._remember_agent(agent)
+            await self._remember_provider(session)
             self.session_id = session.uuid
             self.config_mgr.dir_cache.set_session_id(self.config_mgr.cwd_hash, self.session_id)
             if not session.title and text:
@@ -221,7 +242,7 @@ class EventHandler:
                 entry = await self.tui.pick(entries, title='Models', index=self.app.provider_mgr.cur_index)
                 if entry is None:
                     return None
-                return self._switch_model(int(entry[1]))
+                return await self._switch_model(int(entry[1]))
             case '/agents':
                 agents = self.agent_mgr.agents
                 if not agents:
@@ -265,12 +286,17 @@ class EventHandler:
         expanded = expand(command, await manager.list())
         return expanded[0] if expanded is not None else None
 
-    def _switch_model(self, index: int) -> str:
+    async def _switch_model(self, index: int) -> str:
         manager = self.app.provider_mgr
         old = manager.provider.name
         manager.switch_to(index)
         new = manager.provider.name
-        self.tui.set_model_name(new)
+        self.tui.set_session_provider(self.key, new)
+        if self.session_id is not None:
+            session = await self.app.session_mgr.get(self.session_id)
+            if session is not None and session.provider_name != new:
+                session.provider_name = new
+                await self.app.session_mgr.save(session.uuid)
         return f'Model: {old} -> {new}'
 
     async def _switch_agent(self, index: int) -> str:
