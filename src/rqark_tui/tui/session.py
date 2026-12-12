@@ -50,6 +50,7 @@ class ChatSession:
     title: str = ''
     agent_id: str = ''
     agent_name: str = ''
+    provider_name: str = ''
     plan: list[PlanItem] = field(default_factory=list)
     busy: bool = False
     draft: str = ''

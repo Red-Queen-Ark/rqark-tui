@@ -3,6 +3,7 @@ import contextlib
 from asyncio import AbstractEventLoop
 from collections.abc import Awaitable, Callable, Sequence
 from datetime import datetime
+from typing import cast
 
 from rich.markup import escape
 from rqark_app.skills.types import Skill
@@ -48,11 +49,24 @@ THEME_COMMAND = '/theme'
 SessionFactory = Callable[[str, str | None], SessionHandler]
 
 #: What a session is started with when it is restored from storage: its id, its
-#: title, its last chunk and the id of the agent it was last talked to with.
-Restored = tuple[str, str, Sequence[Message | SummaryMessage], str]
+#: title, its last chunk, the id of the agent it was last talked to with, and the
+#: label of the provider (model) it was last talked to with.
+Restored = tuple[str, str, Sequence[Message | SummaryMessage], str, str]
 
 #: Reads what a start needs from slow storage: the restored sessions, the SOPs and the skills.
 StartupLoader = Callable[[], Awaitable[tuple[list[Restored], Sequence[Sop], Sequence[Skill]]]]
+
+
+def _restored_parts(entry: Sequence[object]) -> tuple[str, str, Sequence[Message | SummaryMessage], str, str]:
+    """Split a restored entry into its five parts, tolerating an older four-part one.
+
+    A session stored before the provider was recorded comes back without it; the
+    caller then falls back to the app's selected provider on the first turn.
+    """
+    session_id, title, messages, agent_id = entry[0], entry[1], entry[2], entry[3]
+    provider_name = entry[4] if len(entry) > 4 else ''
+    return (str(session_id), str(title), cast('Sequence[Message | SummaryMessage]', messages), str(agent_id), str(provider_name))
+
 
 #: Stores the theme the user picked, so the next run starts with it.
 ThemeSaver = Callable[[str], Awaitable[None]]
@@ -237,7 +251,10 @@ class AgentTUI(QuitHandler, App):
         self._pending.extend(sessions)
 
     def _open_sessions(self, sessions: Sequence[Restored]) -> None:
-        restored = [self.new_session(session_id=session_id, title=title, messages=messages, agent_id=agent_id) for session_id, title, messages, agent_id in sessions]
+        restored = []
+        for entry in sessions:
+            session_id, title, messages, agent_id, provider_name = _restored_parts(entry)
+            restored.append(self.new_session(session_id=session_id, title=title, messages=messages, agent_id=agent_id, provider_name=provider_name))
         self.select_session(restored[0].key)
 
     def compose(self) -> ComposeResult:
@@ -389,6 +406,20 @@ class AgentTUI(QuitHandler, App):
         if key == self._active_key:
             self.set_agent_name(name)
 
+    def session_provider(self, key: str) -> str:
+        """The provider label a tab was last talked to with, empty before its first turn."""
+        session = self._sessions.get(key)
+        return session.provider_name if session is not None else ''
+
+    def set_session_provider(self, key: str, name: str) -> None:
+        """Record the provider a tab talks to, and show it while the tab is on screen."""
+        session = self._sessions.get(key)
+        if session is None:
+            return
+        session.provider_name = name
+        if key == self._active_key:
+            self.set_model_name(name)
+
     def bind_session(self, key: str, session_id: str) -> None:
         """Point an app session at a tab, so its events reach that tab's pane."""
         self._keys_by_uuid[session_id] = key
@@ -396,14 +427,14 @@ class AgentTUI(QuitHandler, App):
         if session is not None:
             session.session_id = session_id
 
-    def new_session(self, *, session_id: str | None = None, title: str = '', messages: Sequence[Message | SummaryMessage] | None = None, agent_id: str = '') -> ChatSession:
+    def new_session(self, *, session_id: str | None = None, title: str = '', messages: Sequence[Message | SummaryMessage] | None = None, agent_id: str = '', provider_name: str = '') -> ChatSession:
         """Add a tab with its own pane and switch to it."""
         self._session_count += 1
         key = f'session-{self._session_count}'
         pane = MessagePane(id=f'pane-{key}')
         pane.display = False
         pane.set_tool_keys(self._tool_keys)
-        session = ChatSession(key=key, ordinal=self._session_count, pane=pane, session_id=session_id, title=title, agent_id=agent_id)
+        session = ChatSession(key=key, ordinal=self._session_count, pane=pane, session_id=session_id, title=title, agent_id=agent_id, provider_name=provider_name)
         self._sessions[key] = session
         if self._session_factory is not None:
             session.handler = self._session_factory(key, session_id)
@@ -438,6 +469,8 @@ class AgentTUI(QuitHandler, App):
             self._show_plan(session)
             if session.agent_name:
                 self.set_agent_name(session.agent_name)
+            if session.provider_name:
+                self.set_model_name(session.provider_name)
             chat.text = session.draft
         self._sync_splash()
         chat.focus()

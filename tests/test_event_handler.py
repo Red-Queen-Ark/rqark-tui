@@ -161,6 +161,7 @@ class FakeTUI:
         self.status_hidden: list[str] = []
         self.bound: list[tuple[str, str]] = []
         self.agents: dict[str, tuple[str, str]] = {}
+        self.providers: dict[str, str] = {}
         self.key = key
 
     def set_session_title(self, key: str, title: str) -> None:
@@ -203,6 +204,15 @@ class FakeTUI:
         self.agents[key] = (agent_id, name)
         if key == self.key:
             self.agent_names.append(name)
+
+    def session_provider(self, key: str) -> str:
+        return self.providers.get(key, '')
+
+    def set_session_provider(self, key: str, name: str) -> str:
+        self.providers[key] = name
+        if key == self.key:
+            self.model_names.append(name)
+        return name
 
     async def pick(self, entries, *, title: str = '', index: int = 0) -> Entry | None:
         self.picked.append({'entries': list(entries), 'title': title, 'index': index})
@@ -741,6 +751,25 @@ async def test_command_name_without_arguments_still_matches():
     handler, _app, tui, _config, _agents = build(pick_result=('label', '0'))
     assert await handler.command('/models   ') == 'Model: model-a -> model-a'
     assert tui.model_names == ['model-a']
+
+
+async def test_switching_model_records_it_on_the_tab():
+    handler, _app, tui, _config, _agents = build(pick_result=('label', '1'))
+    assert await handler.command('/models') == 'Model: model-a -> model-b'
+    assert tui.session_provider('session-1') == 'model-b'
+
+
+async def test_a_chat_runs_on_the_provider_the_tab_remembers():
+    handler, app, tui, _config, _agents = build()
+    tui.set_session_provider('session-1', 'model-c')
+    await handler.chat('hello')
+    assert app.provider_mgr.provider.name == 'model-c'
+
+
+async def test_a_chat_records_the_provider_it_ran_on():
+    handler, _app, tui, _config, _agents = build()
+    await handler.chat('hello')
+    assert tui.session_provider('session-1') == 'model-a'
 
 
 async def test_chat_forwards_the_attached_images():
