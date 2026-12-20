@@ -778,7 +778,7 @@ class AgentTUI(QuitHandler, App):
             return
         text = event.text
         images = event.images
-        command = text.split(maxsplit=1)[0]
+        command = text.split(maxsplit=1)[0] if text.strip() else ''
         if command == NEW_COMMAND:
             self.new_session()
             return
