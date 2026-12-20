@@ -335,6 +335,18 @@ async def test_chat_submission_reaches_the_handler():
         assert 'hello' in rendered_text(tui.query_one(MessagePane))
 
 
+async def test_image_only_submission_reaches_the_handler():
+    tui = AgentTUI()
+    bridge = StubBridge()
+    tui.set_session_factory(bridge_factory(bridge))
+    async with tui.run_test(size=(40, 100)) as pilot:
+        await pilot.pause()
+        tui.post_message(ChatInput.Submitted(tui.query_one(ChatInput), '', ['data:image/png;base64,AAAA']))
+        await pilot.pause(0.1)
+        assert bridge.chats == [('', ['data:image/png;base64,AAAA'])]
+        assert tui.active_session.busy is False
+
+
 async def test_second_submission_is_rejected_while_busy():
     tui = AgentTUI()
     bridge = StubBridge()
