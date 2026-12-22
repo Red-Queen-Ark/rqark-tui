@@ -178,18 +178,13 @@ No database is owned by this repository. Cloud transport is handled by `rqark-ap
 - Code quality tools: ruff (`uv run ruff check --fix`), ty (`uv run ty check --fix`) as primary; pyright and mypy as auxiliary checks. Ruff config: line-length 240, target py314, single quotes, select `E, F, I, N, W`, ignore `E501`; formatting settings are also configured (single quote style, skip magic trailing comma).
 - Conventions: No code comments (AGENTS.md); PEP 758 `except A, B:` syntax is valid; merge commits only, no squash merge, no `git revert`; commit/PR/issue/release rules in `CONTRIBUTING.md`.
 
-## 9. Future Considerations / Roadmap
-
-- No roadmap file exists in the repository. TBD.
-- Known extensibility points: new themes require only a JSON file; new agents require a YAML file; new skills require a directory with `SKILL.md`; new slash commands are defined in `tui/commands.py`.
-
-## 10. Project Identification
+## 9. Project Identification
 
 - Project Name: rqark-tui
 - Primary Contact/Team: RedQueenArk (author in pyproject.toml)
 - License: MIT
 
-## 11. Glossary / Acronyms
+## 10. Glossary / Acronyms
 
 - TUI: Terminal User Interface
 - SOP: Standard Operating Procedure, user-written slash-invoked prompt documents offered beside built-in commands
