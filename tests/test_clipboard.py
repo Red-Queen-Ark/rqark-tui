@@ -11,11 +11,13 @@ class RecordingRun:
         self.calls: list[tuple[list[str], bytes, bool]] = []
         self.error = error
         self.result: str | None = None
+        self.timeouts: list[float | None] = []
 
-    def __call__(self, command, input=None, check=False):  # noqa: A002
+    def __call__(self, command, input=None, check=False, timeout=None):  # noqa: A002
         if self.error is not None:
             raise self.error
         self.calls.append((list(command), input, check))
+        self.timeouts.append(timeout)
         self.result = 'ok'
         return subprocess.CompletedProcess(command, 0)
 
@@ -103,6 +105,22 @@ def test_an_os_error_is_reported(monkeypatch):
     monkeypatch.setattr(clipboard.shutil, 'which', found('pbcopy'))
     monkeypatch.setattr(clipboard.subprocess, 'run', RecordingRun(error=OSError('broken pipe')))
     assert clipboard.write_system_clipboard('hello').startswith('pbcopy failed:')
+
+
+def test_a_hanging_program_times_out_instead_of_blocking_forever(monkeypatch):
+    set_platform(monkeypatch, 'win32')
+    monkeypatch.setattr(clipboard.shutil, 'which', found('powershell'))
+    monkeypatch.setattr(clipboard.subprocess, 'run', RecordingRun(error=subprocess.TimeoutExpired('powershell', 5)))
+    assert clipboard.write_system_clipboard('中文') == 'powershell timed out'
+
+
+def test_every_write_has_a_timeout(monkeypatch):
+    set_platform(monkeypatch, 'darwin')
+    monkeypatch.setattr(clipboard.shutil, 'which', found('pbcopy'))
+    run = RecordingRun()
+    monkeypatch.setattr(clipboard.subprocess, 'run', run)
+    clipboard.write_system_clipboard('hello')
+    assert run.timeouts == [clipboard._COMMAND_TIMEOUT_SECONDS]
 
 
 def test_text_is_encoded_as_utf8(monkeypatch):

@@ -1,8 +1,10 @@
+import asyncio
 import json
 from collections import deque
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
+from functools import partial
 
 from rich.cells import cell_len
 from rich.console import RenderableType
@@ -1164,9 +1166,11 @@ class MessagePane(RichLog):
         return '\n'.join(selected)
 
     def _copy_to_clipboards(self, text: str) -> None:
-        """Copy to the in-app clipboard and to the OS, and say only what really happened."""
         self.app.copy_to_clipboard(text)
-        failure = write_system_clipboard(text)
+        self.run_worker(partial(self._write_clipboard, text), name='clipboard', group='clipboard', exit_on_error=False)
+
+    async def _write_clipboard(self, text: str) -> None:
+        failure = await asyncio.to_thread(write_system_clipboard, text)
         if failure is None:
             self.notify('Copied')
         else:
