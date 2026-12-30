@@ -48,17 +48,17 @@ def clipboard_command() -> list[str] | None:
     return None
 
 
-def write_system_clipboard(text: str) -> str | None:
-    """Write ``text`` to the OS clipboard.
+_COMMAND_TIMEOUT_SECONDS = 5
 
-    Returns ``None`` when the write worked, or a short reason when it did not, so
-    the caller can say what happened instead of claiming success.
-    """
+
+def write_system_clipboard(text: str) -> str | None:
     command = clipboard_command()
     if command is None:
         return 'no clipboard program for this platform'
     try:
-        subprocess.run(command, input=text.encode('utf-8'), check=True)
+        subprocess.run(command, input=text.encode('utf-8'), check=True, timeout=_COMMAND_TIMEOUT_SECONDS)
+    except subprocess.TimeoutExpired:
+        return f'{command[0]} timed out'
     except FileNotFoundError:
         return f'{command[0]} not found'
     except subprocess.CalledProcessError as error:

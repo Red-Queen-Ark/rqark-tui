@@ -1,4 +1,5 @@
 import asyncio
+import time
 from datetime import UTC, datetime
 
 import pytest
@@ -492,6 +493,7 @@ async def test_action_copy_message_copies_whole_block_and_clears_selection(monke
         pane._selection_start = (0, 0)
         pane._selection_end = (0, 1)
         pane.action_copy_message(0)
+        await pilot.app.workers.wait_for_complete()
         assert copied == ['User\nquestion']
         assert pilot.app.clipboard == 'User\nquestion'
         assert pane._has_selection is False
@@ -517,6 +519,7 @@ async def test_copy_message_uses_live_text_before_the_next_flush(monkeypatch):
         await pilot.pause()
         pane.append_agent_delta('unflushed tail')
         pane.action_copy_message(0)
+        await pilot.app.workers.wait_for_complete()
         assert copied == ['Agent\nunflushed tail']
 
 
@@ -746,6 +749,7 @@ async def test_copy_selection_returns_true_when_text_is_selected(monkeypatch):
         pane._selection_start = (1, 0)
         pane._selection_end = (1, 4)
         assert pane.copy_selection() is True
+        await pilot.app.workers.wait_for_complete()
         assert copied == ['abcd']
         pane._clear_selection()
         assert pane.copy_selection() is False
@@ -758,6 +762,7 @@ async def test_copy_to_clipboards_sets_both_clipboards_and_notifies(monkeypatch)
         pane = pilot.app.query_one(MessagePane)
         await pilot.pause()
         pane._copy_to_clipboards('payload')
+        await pilot.app.workers.wait_for_complete()
         assert copied == ['payload']
         assert pilot.app.clipboard == 'payload'
 
@@ -771,8 +776,25 @@ async def test_a_failed_clipboard_write_is_reported_instead_of_copied(monkeypatc
         await pilot.pause()
         pane.notify = lambda message, severity=None, **kwargs: notices.append((message, severity))
         pane._copy_to_clipboards('payload')
+        await pilot.app.workers.wait_for_complete()
         assert notices == [('Copied inside the app only — pbcopy not found', 'warning')]
         assert pilot.app.clipboard == 'payload', 'the in-app clipboard still gets the text'
+
+
+async def test_a_slow_clipboard_write_does_not_freeze_the_app(monkeypatch):
+    def slow_write(_text: str) -> None:
+        time.sleep(0.4)
+        return None
+
+    monkeypatch.setattr(main_module, 'write_system_clipboard', slow_write)
+    async with PaneApp().run_test(size=(20, 40)) as pilot:
+        pane = pilot.app.query_one(MessagePane)
+        await pilot.pause()
+        started = time.monotonic()
+        pane._copy_to_clipboards('payload')
+        elapsed = time.monotonic() - started
+        assert elapsed < 0.1, 'the event loop must keep running while the clipboard program runs'
+        await pilot.app.workers.wait_for_complete()
 
 
 async def test_a_working_clipboard_write_says_copied(monkeypatch):
@@ -784,6 +806,7 @@ async def test_a_working_clipboard_write_says_copied(monkeypatch):
         await pilot.pause()
         pane.notify = lambda message, severity=None, **kwargs: notices.append((message, severity))
         pane._copy_to_clipboards('payload')
+        await pilot.app.workers.wait_for_complete()
         assert notices == [('Copied', None)]
 
 
