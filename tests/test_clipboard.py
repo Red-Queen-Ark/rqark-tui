@@ -38,7 +38,20 @@ def test_darwin_uses_pbcopy(monkeypatch):
     assert run.calls == [(['pbcopy'], 'hello'.encode(), True)]
 
 
-def test_windows_uses_clip(monkeypatch):
+def test_windows_uses_powershell_set_clipboard(monkeypatch):
+    set_platform(monkeypatch, 'win32')
+    monkeypatch.setattr(clipboard.shutil, 'which', found('powershell', 'clip'))
+    run = RecordingRun()
+    monkeypatch.setattr(clipboard.subprocess, 'run', run)
+    assert clipboard.write_system_clipboard('中文') is None
+    command, data, check = run.calls[0]
+    assert command[0] == 'powershell'
+    assert 'Set-Clipboard' in command[-1]
+    assert data == '中文'.encode()
+    assert check is True
+
+
+def test_windows_falls_back_to_clip_without_powershell(monkeypatch):
     set_platform(monkeypatch, 'win32')
     monkeypatch.setattr(clipboard.shutil, 'which', found('clip'))
     run = RecordingRun()
