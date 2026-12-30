@@ -31,11 +31,16 @@ def copy_on_release_enabled() -> bool:
     return os.environ.get(COPY_ON_RELEASE_ENV, '').strip().lower() in _TRUTHY
 
 
+_WINDOWS_CLIPBOARD_SCRIPT = '$r = New-Object System.IO.StreamReader([Console]::OpenStandardInput(), [System.Text.Encoding]::UTF8); Set-Clipboard -Value $r.ReadToEnd()'
+
+
 def clipboard_command() -> list[str] | None:
-    """The program that writes the OS clipboard on this platform, or ``None`` when there is none."""
     if sys.platform == 'darwin':
         return ['pbcopy'] if shutil.which('pbcopy') else None
     if sys.platform.startswith('win'):
+        for shell in ('powershell', 'pwsh'):
+            if shutil.which(shell):
+                return [shell, '-NoProfile', '-NonInteractive', '-Sta', '-Command', _WINDOWS_CLIPBOARD_SCRIPT]
         return ['clip'] if shutil.which('clip') else None
     for candidate in (['xclip', '-selection', 'clipboard'], ['xsel', '--clipboard', '--input'], ['wl-copy']):
         if shutil.which(candidate[0]):
